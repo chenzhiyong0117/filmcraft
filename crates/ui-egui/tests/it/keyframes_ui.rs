@@ -881,3 +881,48 @@ fn keyframe_menu_clear_deletes_only_the_clicked_keyframe_of_a_selection() {
     assert_eq!((scale.len(), position), (1, 1), "2 of 3 keyframes remain: {scale:?}");
     assert!(!scale.contains(&time), "the right-clicked Scale keyframe is the one deleted");
 }
+
+/// The ease curve window (#ease-curve): double-clicking a keyframe in the Effect Controls lane opens
+/// it on the segment that keyframe bounds, a preset fills both handles, Apply writes them to the
+/// project as one undo step, and Escape closes without writing.
+#[test]
+fn double_clicking_a_keyframe_opens_the_ease_curve_window_and_a_preset_applies() {
+    let (mut d, clip) = Driver::demo();
+    d.exec("playhead.set", json!({"seconds": 0.5}));
+    d.click(&format!("{SCALE}.addKeyframe"));
+    d.exec("playhead.set", json!({"seconds": 2.5}));
+    d.click(&format!("{SCALE}.addKeyframe"));
+    let (keys, _) = d.scale(&clip);
+    assert_eq!(keys.len(), 2, "{keys:?}");
+    let first = keys[0];
+    let lane = format!("effectControls.motion.scale.keyframe.{first}");
+
+    d.click(&lane);
+    d.frames(2);
+    d.click(&lane);
+    d.frames(2);
+    d.rect("kfcurve.apply");
+    for preset in ["linear", "backOut", "easeInOut"] {
+        d.rect(&format!("kfcurve.preset.{preset}"));
+    }
+    d.click("kfcurve.preset.backOut");
+    d.click("kfcurve.apply");
+    let param = d.parameter(&clip, "motion", "scale");
+    assert_eq!(param.keyframes[0].out_curve, Some([0.34, 1.56]), "the preset's overshoot handle landed");
+    assert_eq!(param.keyframes[1].in_curve, Some([0.64, 1.0]));
+    assert!(d.find("kfcurve.apply").is_none(), "Apply closes the window");
+    d.exec("edit.undo", json!({}));
+    let param = d.parameter(&clip, "motion", "scale");
+    assert!(param.keyframes[0].out_curve.is_none(), "one undo takes the curve back");
+
+    // Escape closes it again without touching the project
+    d.click(&lane);
+    d.frames(2);
+    d.click(&lane);
+    d.frames(2);
+    d.rect("kfcurve.preset.expoOut");
+    d.ok("ui.key", json!({"key": "Escape"}));
+    d.frames(2);
+    assert!(d.find("kfcurve.apply").is_none());
+    assert!(d.parameter(&clip, "motion", "scale").keyframes[0].out_curve.is_none());
+}

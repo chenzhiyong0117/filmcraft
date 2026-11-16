@@ -114,6 +114,17 @@ record|soloSafe|output|input|fx.<n>|send.<n>|meter|name>` (popup entries below t
 `clipMixer.A1.<fader|pan|mute|solo|keyframe|value>`, `timeline.track.A1.keyframes[.<lane>|.clip]`,
 `timeline.track.A1.lane[.kf.<n>]`, `audioGain.<set|adjust|normalizeMax|normalizeAll|ok|cancel|peak>`.
 
+Keyframe easing: `effects.setKeyframeCurve {clip, effect, param, mask?, from, to, out?, in?, preset?, merge?}`
+writes the cubic Bézier handles of the segment between two keyframes (both in media ticks, `to > from`);
+each side is `[x, y]` in the segment's own (time, value) space, `null` clears that side back to the
+keyframe's interpolation, and leaving a side out keeps it. `y` may leave `0..1`, so a preset can
+overshoot (`backOut` is `[0.34, 1.56]` / `[0.64, 1.0]`); `preset` names one of `linear`, `ease`,
+`easeIn`, `easeOut`, `easeInOut`, `smooth`, `smoothIn`, `longTail`, `cubicInOut`, `quintOut`, `expoOut`,
+`backIn`, `backOut`, `step` and sets both sides. Writing a curve sets that keyframe's interpolation to
+`bezier`; the whole call is one undo step. Double-clicking a keyframe in the Effect Controls lane, or
+Keyframe ▸ Ease Curve…, opens the curve window: `kfcurve.handle.out` / `kfcurve.handle.in` (drag),
+`kfcurve.preset.<id>`, `kfcurve.apply`, `kfcurve.cancel`.
+
 Essential Sound: `essentialSound.inspect`, `essentialSound.setType {type: dialogue|music|sfx|ambience}`,
 `essentialSound.clearType`, `essentialSound.set {key, value}` or `{values: {key: value}}` (keys such as
 `repair.noise.on`, `repair.noise.amount` (0–10), `repair.humHz`, `clarity.eqPreset`, `clarity.enhanceTone`,

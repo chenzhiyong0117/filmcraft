@@ -152,6 +152,14 @@ pub struct Keyframe {
     pub out_influence: f64,
     #[serde(default = "default_influence")]
     pub in_influence: f64,
+    /// The outgoing segment's control point, normalized to that segment: `[x, y]` in (time, value)
+    /// space. `None` keeps the `interp` + influence shape. `y` may leave 0..1 (overshoot).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub out_curve: Option<[f64; 2]>,
+    /// The incoming segment's control point in the same space; `x` is counted from the segment's
+    /// end, so `[1/3, 1 - 1/3]`-style flat handles read as `[0.67, 0.67]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_curve: Option<[f64; 2]>,
 }
 
 fn default_influence() -> f64 {
@@ -160,7 +168,58 @@ fn default_influence() -> f64 {
 
 impl Keyframe {
     pub fn new(time: Tick, value: ParamValue) -> Self {
-        Self { time, value, interp: Interpolation::Linear, out_influence: default_influence(), in_influence: default_influence() }
+        Self {
+            time,
+            value,
+            interp: Interpolation::Linear,
+            out_influence: default_influence(),
+            in_influence: default_influence(),
+            out_curve: None,
+            in_curve: None,
+        }
+    }
+    /// Whether this keyframe's segments are shaped by hand (a curve editor) rather than by `interp`.
+    pub fn has_curve(&self) -> bool {
+        self.out_curve.is_some() || self.in_curve.is_some()
+    }
+}
+
+/// A named Bezier ease for one segment: `[x1, y1, x2, y2]` as CSS `cubic-bezier()`, the same four
+/// numbers Kease and Flow hand out. `y` beyond 0..1 is overshoot, and that is on purpose.
+#[derive(Clone, Copy, Debug)]
+pub struct EasePreset {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub curve: [f64; 4],
+}
+
+/// The built-in ease library: the CSS keywords, the shapes editors use for text and motion, and the
+/// overshoot ones. Sorted from the plainest to the most theatrical.
+pub const EASE_PRESETS: [EasePreset; 14] = [
+    EasePreset { id: "linear", label: "Linear", curve: [0.0, 0.0, 1.0, 1.0] },
+    EasePreset { id: "ease", label: "Ease", curve: [0.25, 0.1, 0.25, 1.0] },
+    EasePreset { id: "easeIn", label: "Ease In", curve: [0.42, 0.0, 1.0, 1.0] },
+    EasePreset { id: "easeOut", label: "Ease Out", curve: [0.0, 0.0, 0.58, 1.0] },
+    EasePreset { id: "easeInOut", label: "Ease In-Out", curve: [0.42, 0.0, 0.58, 1.0] },
+    EasePreset { id: "smooth", label: "Smooth", curve: [0.32, 0.72, 0.16, 1.0] },
+    EasePreset { id: "smoothIn", label: "Smooth In", curve: [0.16, 1.0, 0.3, 1.0] },
+    EasePreset { id: "longTail", label: "Long Tail", curve: [0.22, 1.0, 0.36, 1.0] },
+    EasePreset { id: "cubicInOut", label: "Cubic In-Out", curve: [0.65, 0.0, 0.35, 1.0] },
+    EasePreset { id: "quintOut", label: "Quint Out", curve: [0.23, 1.0, 0.32, 1.0] },
+    EasePreset { id: "expoOut", label: "Expo Out", curve: [0.19, 1.0, 0.22, 1.0] },
+    EasePreset { id: "backIn", label: "Anticipate", curve: [0.36, -0.4, 0.66, 1.0] },
+    EasePreset { id: "backOut", label: "Back Out", curve: [0.34, 1.56, 0.64, 1.0] },
+    EasePreset { id: "step", label: "Snap", curve: [0.7, 0.0, 0.84, 0.0] },
+];
+
+impl EasePreset {
+    pub fn find(id: &str) -> Option<&'static EasePreset> {
+        EASE_PRESETS.iter().find(|p| p.id == id)
+    }
+    /// The preset's two handles, as a segment's `(out, in)`.
+    pub fn handles(&self) -> ([f64; 2], [f64; 2]) {
+        let [x1, y1, x2, y2] = self.curve;
+        ([x1, y1], [x2, y2])
     }
 }
 
@@ -359,18 +418,29 @@ impl Param {
 }
 
 /// Temporal easing for u∈[0,1] between two keyframes (1D cubic Bezier in time/value space).
+///
+/// A hand-set `out_curve` / `in_curve` wins over `interp` and the influences: that is what the
+/// curve editor writes, and it is the only way to get `y` off the flat 0/1 rails (overshoot).
 fn ease(a: &Keyframe, b: &Keyframe, u: f64) -> f64 {
-    let out_ease = matches!(a.interp, Interpolation::Bezier | Interpolation::AutoBezier | Interpolation::ContinuousBezier | Interpolation::EaseOut);
-    let in_ease = matches!(b.interp, Interpolation::Bezier | Interpolation::AutoBezier | Interpolation::ContinuousBezier | Interpolation::EaseIn)
+    let out_ease = a.out_curve.is_some()
+        || matches!(a.interp, Interpolation::Bezier | Interpolation::AutoBezier | Interpolation::ContinuousBezier | Interpolation::EaseOut);
+    let in_ease = b.in_curve.is_some()
+        || matches!(b.interp, Interpolation::Bezier | Interpolation::AutoBezier | Interpolation::ContinuousBezier | Interpolation::EaseIn)
         || matches!(a.interp, Interpolation::Bezier | Interpolation::ContinuousBezier);
     if !out_ease && !in_ease {
         return u;
     }
     // Control points in normalized (time, value) space; flat handles = ease (velocity 0).
-    let x1 = if out_ease { a.out_influence.clamp(0.01, 1.0) } else { 1.0 / 3.0 };
-    let y1 = if out_ease { 0.0 } else { 1.0 / 3.0 };
-    let x2 = if in_ease { 1.0 - b.in_influence.clamp(0.01, 1.0) } else { 2.0 / 3.0 };
-    let y2 = if in_ease { 1.0 } else { 2.0 / 3.0 };
+    let (x1, y1) = match a.out_curve {
+        Some([x, y]) => (x.clamp(0.0, 1.0), y.clamp(-2.0, 3.0)),
+        None if out_ease => (a.out_influence.clamp(0.01, 1.0), 0.0),
+        None => (1.0 / 3.0, 1.0 / 3.0),
+    };
+    let (x2, y2) = match b.in_curve {
+        Some([x, y]) => (x.clamp(0.0, 1.0), y.clamp(-2.0, 3.0)),
+        None if in_ease => (1.0 - b.in_influence.clamp(0.01, 1.0), 1.0),
+        None => (2.0 / 3.0, 2.0 / 3.0),
+    };
     cubic_bezier_y_for_x(x1, y1, x2, y2, u)
 }
 
@@ -415,6 +485,37 @@ mod tests {
         assert_eq!(p.f64_at(Tick(500)), 10.0);
         p.keyframes[0].interp = Interpolation::Hold;
         assert_eq!(p.f64_at(Tick(99)), 0.0);
+    }
+
+    #[test]
+    fn a_hand_drawn_curve_overrides_the_interpolation_shape() {
+        let mut p = Param::new(ParamValue::Float(0.0));
+        p.toggle_animation(Tick(0));
+        p.set_at(Tick(100), ParamValue::Float(100.0));
+        p.keyframes[0].interp = Interpolation::Linear;
+        assert_eq!(p.f64_at(Tick(50)), 50.0, "linear is linear");
+        // Back Out overshoots: past three quarters of the segment the value is above the end value
+        // (the curve leaves the 0..1 box), which no influence value can express.
+        let (back_out, into) = EasePreset::find("backOut").unwrap().handles();
+        p.keyframes[0].out_curve = Some(back_out);
+        p.keyframes[1].in_curve = Some(into);
+        let at_80 = p.f64_at(Tick(80));
+        assert!(at_80 > 100.0, "overshoot reaches past the final value, got {at_80}");
+        assert!((p.f64_at(Tick(0)) - 0.0).abs() < 1e-9);
+        assert!((p.f64_at(Tick(100)) - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_defaults_of_an_ease_out_segment_reproduce_itself() {
+        let mut p = Param::new(ParamValue::Float(0.0));
+        p.toggle_animation(Tick(0));
+        p.set_at(Tick(100), ParamValue::Float(100.0));
+        p.keyframes[0].interp = Interpolation::EaseOut;
+        let eased = p.f64_at(Tick(30));
+        p.keyframes[0].out_curve = Some([1.0 / 3.0, 0.0]);
+        p.keyframes[1].in_curve = Some([2.0 / 3.0, 2.0 / 3.0]);
+        let curved = p.f64_at(Tick(30));
+        assert!((eased - curved).abs() < 1e-6, "a flat handle keeps the default ease: {eased} vs {curved}");
     }
 
     #[test]

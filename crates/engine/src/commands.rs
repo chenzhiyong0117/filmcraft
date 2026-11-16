@@ -4212,6 +4212,15 @@ fn build() -> Vec<CommandSpec> {
             has_seq,
             |s, p| keyframe_op(s, p, "set")
         ),
+        cmd!(
+            "effects.setKeyframeCurve",
+            "Keyframe Ease Curve",
+            [],
+            None,
+            r#"{"clip":id,"effect":str|index,"param":str,"mask":n?,"from":mediaTicks,"to":mediaTicks,"out":[x,y]|null?,"in":[x,y]|null?,"preset":str?,"merge":bool?"}"#,
+            has_seq,
+            keyframe_curve
+        ),
         // ================= Project panel =================
         cmd!("project.select", "Select Project Items", [], None, r#"{"items":[id]}"#, always, |s, p| {
             s.state.project_selection =
@@ -4554,6 +4563,98 @@ fn keyframe_op(s: &mut Session, p: &Value, op: &str) -> Result<Value> {
             }
         }
         Ok(reply)
+    })
+}
+
+/// Effects ▸ Keyframe Ease Curve: the two Bezier handles of the segment between the keyframes at
+/// `from` and `to`, written as `[x, y]` control points in the segment's own (time, value) space.
+///
+/// This is what the curve editor's window and its preset buttons write. `out` belongs to the
+/// keyframe at `from`, `in` to the one at `to`; `null` (or leaving the key out, with no `preset`)
+/// puts that side back on its `interp` + influence shape. A `preset` names one entry of
+/// [`filmcraft_project::EASE_PRESETS`] and fills both sides at once. `y` is clamped to −2..3 so a
+/// curve can overshoot but never leaves the realm of something renderable.
+fn keyframe_curve(s: &mut Session, p: &Value) -> Result<Value> {
+    let c = clip_p(p, "clip").ok_or_else(|| bad("effects.setKeyframeCurve", "need `clip`"))?;
+    let pid = str_p(p, "param").ok_or_else(|| bad("effects.setKeyframeCurve", "need `param`"))?.to_string();
+    let eff = p.get("effect").cloned().unwrap_or(json!("motion"));
+    let from = p.get("from").and_then(Value::as_i64).map(Tick).ok_or_else(|| bad("effects.setKeyframeCurve", "need `from`"))?;
+    let to = p.get("to").and_then(Value::as_i64).map(Tick).ok_or_else(|| bad("effects.setKeyframeCurve", "need `to`"))?;
+    if to <= from {
+        return Err(bad("effects.setKeyframeCurve", "`to` must be after `from`"));
+    }
+    let preset = str_p(p, "preset")
+        .map(|id| filmcraft_project::EasePreset::find(id).ok_or_else(|| bad("effects.setKeyframeCurve", format!("no ease preset `{id}`"))))
+        .transpose()?;
+    /// What to do with one side: leave it, put it back on `interp`, or set a handle.
+    enum Side {
+        Keep,
+        Clear,
+        Set([f64; 2]),
+    }
+    let side = |k: &str| -> Result<Side> {
+        match p.get(k) {
+            None => Ok(Side::Keep),
+            Some(Value::Null) => Ok(Side::Clear),
+            Some(v) => {
+                let (x, y) = v
+                    .as_array()
+                    .filter(|a| a.len() == 2)
+                    .and_then(|a| Some((a[0].as_f64()?, a[1].as_f64()?)))
+                    .ok_or_else(|| bad("effects.setKeyframeCurve", format!("`{k}` is not [x, y]")))?;
+                if !x.is_finite() || !y.is_finite() {
+                    return Err(bad("effects.setKeyframeCurve", format!("`{k}` is not finite")));
+                }
+                Ok(Side::Set([x.clamp(0.0, 1.0), y.clamp(-2.0, 3.0)]))
+            }
+        }
+    };
+    let mut out = side("out")?;
+    let mut into = side("in")?;
+    if let Some(pr) = preset {
+        let (o, i) = pr.handles();
+        out = Side::Set(o);
+        into = Side::Set(i);
+    }
+    let label = "Keyframe Ease Curve";
+    let merge = bool_p(p, "merge").unwrap_or(false).then(|| format!("kfcurve:{}:{eff}:{pid}:{}:{}", c.0, from.0, to.0));
+    if bool_p(p, "begin").unwrap_or(false) {
+        s.history.merge_key = None;
+    }
+    s.edit_sequence_as(label, merge.as_deref(), |q, _, _| {
+        let (_, it) = q.find_item_mut(c).ok_or(filmcraft_edit::EditError::NoItem(c))?;
+        let e = match &eff {
+            Value::Number(n) => it.effects.get_mut(n.as_u64().unwrap_or(0) as usize),
+            Value::String(sid) => it.effects.iter_mut().find(|e| &e.effect == sid),
+            _ => None,
+        }
+        .ok_or_else(|| bad("effects.setKeyframeCurve", "no such effect"))?;
+        let prm = crate::masks::target_param(e, p, &pid).ok_or_else(|| bad("effects.setKeyframeCurve", "no such param"))?;
+        let out_now = {
+            let start = prm.keyframes.iter_mut().find(|k| k.time == from).ok_or_else(|| bad("effects.setKeyframeCurve", "no keyframe at `from`"))?;
+            match &out {
+                Side::Keep => {}
+                Side::Clear => start.out_curve = None,
+                Side::Set(h) => {
+                    start.out_curve = Some(*h);
+                    start.interp = filmcraft_project::Interpolation::Bezier;
+                }
+            }
+            start.out_curve
+        };
+        let in_now = {
+            let end = prm.keyframes.iter_mut().find(|k| k.time == to).ok_or_else(|| bad("effects.setKeyframeCurve", "no keyframe at `to`"))?;
+            match &into {
+                Side::Keep => {}
+                Side::Clear => end.in_curve = None,
+                Side::Set(h) => {
+                    end.in_curve = Some(*h);
+                    end.interp = filmcraft_project::Interpolation::Bezier;
+                }
+            }
+            end.in_curve
+        };
+        Ok(json!({"out": out_now, "in": in_now}))
     })
 }
 

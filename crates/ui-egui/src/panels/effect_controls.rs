@@ -765,12 +765,51 @@ pub(crate) fn param_row(
             selection::paint(ui.painter(), kr, k.interp, col);
             if resp.clicked_by(egui::PointerButton::Primary) {
                 actions.push(("playhead.set".into(), json!({"time": tl.0})));
+                // A second click on the same keyframe within half a second is a double-click: egui's
+                // own count never reaches two here (the control channel's synthetic clicks arrive in
+                // separate frames with the same input clock).
+                let mark = egui::Id::unique(("kf-double", clip.0, idx, pkey, k.time.0));
+                let now = ui.input(|i| i.time);
+                let last: Option<f64> = ui.data(|d| d.get_temp(mark));
+                ui.data_mut(|d| d.insert_temp(mark, now));
+                if last.is_some_and(|t| now - t <= 0.5) || resp.double_clicked_by(egui::PointerButton::Primary) {
+                    ui.data_mut(|d| d.remove::<f64>(mark));
+                    let target = KeyframeRef { clip: clip.0, effect: idx, param: pd.id.to_string(), mask, time: k.time };
+                    app.ui.keyframe_curve = curve_draft_from(app, &target);
+                }
             }
             resp.context_menu(|ui| {
                 keyframe_menu(app, ui, KeyframeRef { clip: clip.0, effect: idx, param: pd.id.to_string(), mask, time: k.time }, k.interp, actions);
             });
         }
     }
+}
+
+/// The keyframes either side of `time` in `param`: the next one, or the previous when `time` is the
+/// last. `None` when the parameter has a single keyframe (there is no segment to ease).
+fn curve_segment(param: &filmcraft_project::Param, time: Tick) -> Option<(&filmcraft_project::Keyframe, &filmcraft_project::Keyframe)> {
+    let keys = &param.keyframes;
+    let i = keys.iter().position(|k| k.time == time)?;
+    match keys.get(i + 1) {
+        Some(next) => Some((&keys[i], next)),
+        None if i > 0 => Some((&keys[i - 1], &keys[i])),
+        None => None,
+    }
+}
+
+/// A curve draft for the segment a keyframe bounds, starting from the shape its interpolation and
+/// influence already describe.
+fn curve_draft_from(app: &FilmcraftApp, target: &KeyframeRef) -> Option<crate::keyframe_curve::CurveDraft> {
+    let seq = app.session.active_sequence()?;
+    let (_, it) = seq.find_item(ClipId(target.clip))?;
+    let effect = it.effects.get(target.effect)?;
+    let param = match target.mask {
+        Some(mask) => effect.masks.get(mask)?.param(&target.param)?,
+        None => effect.param(&target.param)?,
+    };
+    let (start, end) = curve_segment(param, target.time)?;
+    let (out, into) = crate::keyframe_curve::defaults(start, end);
+    Some(crate::keyframe_curve::CurveDraft::new(target.clip, target.effect, target.param.clone(), target.mask, start.time.0, end.time.0, out, into))
 }
 
 /// The value editor of one parameter row: number, point, checkbox, choice, colour (with the
@@ -992,6 +1031,13 @@ fn keyframe_menu(
     app.auto.add("effectControls.keyframeMenu.clear", response.rect, "Clear");
     if response.clicked() {
         actions.push(("effects.deleteKeyframe".into(), params.clone()));
+        ui.close();
+    }
+    ui.separator();
+    let ease_curve = crate::menus::checked_entry(ui, tl!("Ease Curve…"), true, None);
+    app.auto.add("effectControls.keyframeMenu.easeCurve", ease_curve.rect, "Ease Curve");
+    if ease_curve.clicked() {
+        app.ui.keyframe_curve = curve_draft_from(app, &target);
         ui.close();
     }
     for group in [

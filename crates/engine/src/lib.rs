@@ -1461,6 +1461,8 @@ mod interchange_bin_tests;
 #[cfg(test)]
 mod keyboard_tests;
 #[cfg(test)]
+mod keyframe_curve_tests;
+#[cfg(test)]
 mod linked_speed_tests;
 #[cfg(test)]
 mod linked_trim_tests;

@@ -580,6 +580,10 @@ pub struct UiState {
     /// Effect Controls: the selected keyframes, highlighted in the keyframe lane (a click selects one).
     #[serde(default)]
     pub keyframe_selection: Vec<KeyframeRef>,
+    /// The keyframe ease curve editor's open window (double-click a keyframe in Effect Controls).
+    /// Never saved: it is a sketch of two handles, written to the project only on Apply.
+    #[serde(skip)]
+    pub keyframe_curve: Option<crate::keyframe_curve::CurveDraft>,
     /// Essential Sound sub-tab: "Edit" or "Browse".
     #[serde(default)]
     pub essential_sound_tab: String,
@@ -1117,6 +1121,7 @@ impl Default for UiState {
             failed_link: None,
             eyedropper: None,
             keyframe_selection: Vec::new(),
+            keyframe_curve: None,
             essential_sound_tab: "Edit".into(),
             tts: Default::default(),
             export: Default::default(),

@@ -173,15 +173,15 @@ fn the_caption_eyedropper_fills_the_text_colour_from_the_program() {
     // eyedropper to disarm. The whole suite runs many harnesses side by side and their render
     // workers starve each other, so a pick can be lost: clicking again asks for it once more.
     let mut picked = false;
-    for _ in 0..3 {
+    for _ in 0..6 {
         d.ok("ui.click", json!({"id": "program.picture"}));
-        for _ in 0..300 {
+        for _ in 0..500 {
             d.frames(2);
             if d.harness.state().ui.eyedropper.is_none() {
                 picked = true;
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::thread::sleep(std::time::Duration::from_millis(40));
         }
         if picked {
             break;

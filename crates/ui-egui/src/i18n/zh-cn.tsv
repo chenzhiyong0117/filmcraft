@@ -3789,3 +3789,16 @@ font style	Heavy	重体
 	Toggle Color Grading Section	切换色彩分级分区
 	Color Grading Section	色彩分级分区
 	Read Video Scopes	读取视频示波器
+	Ease Curve	缓动曲线
+	Ease Curve…	缓动曲线…
+	Ease	缓动
+	Ease In-Out	缓入缓出
+	Cubic In-Out	三次缓入缓出
+	Quint Out	五次缓出
+	Expo Out	指数缓出
+	Anticipate	预备回拉
+	Long Tail	长尾
+	Smooth In	平滑入
+	Back Out	回弹缓出
+	Snap	急停
+	Drag the handles: a control point above the top line overshoots	拖动手柄：控制点高出顶线即为过冲
