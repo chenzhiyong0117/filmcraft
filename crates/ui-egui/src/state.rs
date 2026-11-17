@@ -643,6 +643,10 @@ pub struct UiState {
     /// On-monitor text editing (Type tool / double-click on a text layer).
     #[serde(default)]
     pub gfx_edit: Option<GfxEdit>,
+    /// The Type tool's last non-empty character selection: colours and styles edited in the
+    /// Properties panel apply to these characters instead of the whole layer.
+    #[serde(skip)]
+    pub gfx_char: Option<CharRange>,
     /// Pen tool: path points placed so far (sequence pixels).
     #[serde(default)]
     pub pen_points: Vec<[f64; 2]>,
@@ -1056,6 +1060,16 @@ pub struct TextPropsDialog {
     pub ligatures_was: bool,
 }
 
+/// A character range the Type tool had selected when its edit last ran, in character (not byte)
+/// indices of the layer's text. The Properties panel styles these characters after the edit ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CharRange {
+    pub clip: u64,
+    pub layer: usize,
+    pub start: usize,
+    pub end: usize,
+}
+
 /// The text layer being edited on the Program monitor: caret and selection anchor are byte
 /// offsets into the layer's text.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1141,6 +1155,7 @@ impl Default for UiState {
             sequence_settings: SequenceSettingsDraft::default(),
             transition_duration: TransitionDurationDraft::default(),
             gfx_edit: None,
+            gfx_char: None,
             pen_points: vec![],
             link_media: None,
             create_proxies: None,

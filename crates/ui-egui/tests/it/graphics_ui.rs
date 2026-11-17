@@ -438,6 +438,33 @@ fn style_buttons_toggle_the_selected_characters() {
     }
 }
 
+/// A Type-tool selection outlives its edit: after Escape ends the edit, the Properties panel
+/// still styles exactly those characters instead of the whole layer.
+#[test]
+fn a_selection_outlives_the_edit_so_the_panel_still_styles_it() {
+    let mut d = Driver::demo();
+    d.ok("ui.set", json!({"workspace":"Captions and Graphics","tool":"Type"}));
+    d.exec("playhead.set", json!({"seconds":2}));
+    d.frames(3);
+    let p = d.rect("program.picture");
+    d.ok("ui.click", json!({"x":p[0]+p[2]*0.2,"y":p[1]+p[3]*0.35}));
+    d.ok("ui.type", json!({"text":"Night Drive"}));
+    for _ in 0..5 {
+        d.ok("ui.key", json!({"key":"Shift+ArrowLeft"}));
+    }
+    d.frames(3);
+    d.ok("ui.key", json!({"key":"Escape"}));
+    d.frames(3);
+    d.ok("ui.click", json!({"id":"graphics.prop.faux_bold"}));
+    d.frames(3);
+    let styles = d.exec("graphics.list", json!({}))["layers"][0]["styles"].clone();
+    assert_eq!(
+        (styles[0]["start"].clone(), styles[0]["end"].clone(), styles[0]["fauxBold"].clone()),
+        (json!(6), json!(11), json!(true)),
+        "the last selection is still the target of the panel: {styles}"
+    );
+}
+
 /// A selection whose characters mix a style shows its button off (on only when every selected
 /// character has it), so a click styles all of them; reading the first character alone showed it
 /// on, and the click unstyled the characters that had it. The same for the caps buttons, which

@@ -578,6 +578,7 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let mut actions: Vec<(String, Value)> = Vec::new();
     let mut autos: Vec<(String, Rect, String)> = Vec::new();
     let mut arm: Option<crate::state::Eyedropper> = None;
+    let mut clear_selection = false;
     let mut bui = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(vec2(12.0, 6.0))).id_salt("gfx-props"));
     bui.set_clip_rect(rect);
     egui::ScrollArea::vertical().id_salt("gfx-props-scroll").auto_shrink([false, false]).show(&mut bui, |ui| {
@@ -601,14 +602,23 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
             return;
         };
         let e = &it.effects[idx[l]];
-        // a Type-tool selection in this layer: character properties apply to the selected characters
-        let range = app.ui.gfx_edit.as_ref().filter(|ed| ed.clip == clip.0 && ed.layer == l && ed.caret != ed.anchor).and_then(|ed| {
-            let text = match pv(e, "text", mt) {
-                ParamValue::Text(s) => s,
-                _ => return None,
-            };
+        // A Type-tool selection in this layer: character properties apply to the selected
+        // characters. The live edit wins; after it ends (clicking this panel is enough) the last
+        // selection stays, so a colour can be picked for exactly those characters.
+        let gfx_text = match pv(e, "text", mt) {
+            ParamValue::Text(s) => Some(s),
+            _ => None,
+        };
+        let range = gfx_text.and_then(|text| {
             let ch = |b: usize| text.get(..b.min(text.len())).map_or(0, |s| s.chars().count());
-            Some((ch(ed.caret.min(ed.anchor)), ch(ed.caret.max(ed.anchor))))
+            let live = app
+                .ui
+                .gfx_edit
+                .as_ref()
+                .filter(|ed| ed.clip == clip.0 && ed.layer == l && ed.caret != ed.anchor)
+                .map(|ed| (ch(ed.caret.min(ed.anchor)), ch(ed.caret.max(ed.anchor))));
+            let n = text.chars().count();
+            live.or_else(|| app.ui.gfx_char.filter(|r| r.clip == clip.0 && r.layer == l).map(|r| (r.start.min(n), r.end.min(n)))).filter(|(a, b)| a < b)
         });
         let mut cx = Ctx { clip, layer: l, eidx: idx[l], e, mt, t, actions: Vec::new(), autos: Vec::new(), range, armed: app.ui.eyedropper.clone(), arm: None };
         if section(ui, app, "Responsive Design - Position", &t) {
@@ -827,12 +837,29 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                 cx.number(ui, tl!("   Blur"), NumberField { id: "shadow_blur", speed: 0.5, range: (0.0, 1000.0), decimals: 0, unit: "" });
             }
         }
+        // A Type-tool selection outlives its edit: say so, and let it be dropped. Drawn last so
+        // the sections above keep their rows (a row inserted before them moves every automation
+        // rectangle under the pointer between frames).
+        if let Some((a, b)) = range {
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                ui.add_space(14.0);
+                let selected = b - a;
+                ui.label(egui::RichText::new(tlf!("{count} characters selected: colours and styles apply to them", count = selected)).color(t.text_dim));
+                if ui.small_button(tl!("Clear Selection")).clicked() {
+                    clear_selection = true;
+                }
+            });
+        }
         actions.append(&mut cx.actions);
         autos.append(&mut cx.autos);
         arm = cx.arm.take();
     });
     if let Some(target) = arm {
         crate::widgets::eyedropper::toggle(&mut app.ui.eyedropper, target);
+    }
+    if clear_selection {
+        app.ui.gfx_char = None;
     }
     for (id, r, label) in autos {
         app.auto.add(&id, r, &label);

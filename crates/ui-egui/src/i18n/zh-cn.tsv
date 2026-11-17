@@ -3802,3 +3802,6 @@ font style	Heavy	重体
 	Back Out	回弹缓出
 	Snap	急停
 	Drag the handles: a control point above the top line overshoots	拖动手柄：控制点高出顶线即为过冲
+
+	{count} characters selected: colours and styles apply to them	已选中 {count} 个字符：颜色和样式只作用于这些字
+	Clear Selection	清除选区

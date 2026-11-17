@@ -534,6 +534,19 @@ pub(super) fn text_edit(app: &mut FilmcraftApp, ui: &mut egui::Ui, v: &LayerView
         // platform input method drops its copy.
         app.invalidate_ime_composition();
     }
+    // Remember a character selection past the end of this edit: the Properties panel styles the
+    // selected characters, and clicking its colour button ends the edit before it can read
+    // `gfx_edit`. A collapsed caret forgets the selection of its own layer; replacing a selection
+    // with another one overwrites it.
+    {
+        let (a, b) = state.selection();
+        app.ui.gfx_char = if a != b {
+            let ch = |i: usize| state.text.get(..i.min(state.text.len())).map_or(0, |s| s.chars().count());
+            Some(crate::state::CharRange { clip: state.ed.clip, layer: state.ed.layer, start: ch(a), end: ch(b) })
+        } else {
+            app.ui.gfx_char.filter(|r| r.clip != state.ed.clip || r.layer != state.ed.layer)
+        };
+    }
     // Written now, not queued with the pass's other actions: an edit that ends later in this pass
     // (Escape, a click elsewhere, another layer) types the marked text into this text.
     if state.changed && state.text != tp.text {
