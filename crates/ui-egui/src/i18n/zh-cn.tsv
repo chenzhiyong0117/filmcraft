@@ -3810,3 +3810,22 @@ font style	Heavy	重体
 	Animation Duration	动画时长
 	Character Stagger	字符错峰
 	Character Scale	字符缩放
+	Comparisons	对照
+	Stickers	贴纸
+	Lists	列表
+	Title – Stacked Lines	标题 · 竖排大字
+	Title – Quote Card	标题 · 引用卡
+	Chapter – Number	章节 · 编号
+	Title – Typewriter	标题 · 打字机
+	Comparison – Two Lines	对照 · 上下双行
+	List – Three Points	列表 · 三点式
+	Title – Colour Bars	标题 · 色块压字
+	Sticker – Corner Stamp	贴纸 · 角标
+	One or two very large centred lines with an accent rule between them.	一到两行超大居中字，中间一条强调线。
+	A quotation on a rounded card with an oversized opening mark and an attribution line.	圆角卡上的引文，配超大引号与出处行。
+	A large chapter number with a label and a rule that follows the label's width.	大号章节数字，配标签与随之伸缩的横线。
+	A single line that types itself on character by character, with a cursor that follows it.	单行文字逐字打出来，光标跟随其后。
+	Two stacked lines across a divider, the lower one in the accent colour.	上下两行中间一条分隔线，下行用强调色。
+	Three numbered rows, each with a dot, a number and a line of text.	三行编号要点，每行一个圆点、一个编号、一句文字。
+	Two full-width bars behind two lines of text, broadcast style.	两行文字后面各压一条通栏色块，广播电视风。
+	A rounded plate in the bottom right corner with a dot, a label and a value.	右下角圆角底板，含圆点、标签与数值。
