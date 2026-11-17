@@ -281,13 +281,17 @@ fn color_groups(color: [f32; 4], overrides: &[Option<[f32; 4]>], used: &[bool], 
 fn glyph_place(kind: u32, p: f32, frac: f32) -> Option<render::GlyphAnim> {
     let still = render::GlyphAnim { scale: 1.0, dx: 0.0, dy: 0.0, alpha: 1.0 };
     match kind {
-        // Typewriter: each character appears whole, in reading order.
-        1 => (p > 0.0).then_some(still),
+        // Typewriter: in reading order, each character fading up over its own slot so it reads
+        // as typing rather than popping a character per frame.
+        1 => (p > 0.0).then_some(render::GlyphAnim { alpha: (p / 0.35).clamp(0.0, 1.0), ..still }),
         2 => Some(render::GlyphAnim { alpha: p, ..still }),
         3 => Some(render::GlyphAnim { scale: 0.6 + 0.4 * p, alpha: p, ..still }),
         4 => {
-            let wave = ((p * 14.0 + frac * 3.0).sin() * 0.5 + 0.5).powi(2);
-            Some(render::GlyphAnim { alpha: if p < 1.0 { p } else { 0.55 + 0.45 * wave }, ..still })
+            // Flicker: the coverage wobbles on its way up instead of merely ramping, and it is
+            // opaque by the time the slot ends.
+            let wave = ((p * 9.0 + frac * 2.0).sin() * 0.5 + 0.5).powi(2);
+            let lit = if p < 1.0 { 0.25 + 0.75 * wave } else { 1.0 };
+            Some(render::GlyphAnim { alpha: p * lit, ..still })
         }
         5 => Some(render::GlyphAnim { scale: 0.75 + 0.25 * p, alpha: p, ..still }),
         6 => Some(render::GlyphAnim { scale: 1.25 - 0.25 * p, alpha: p, ..still }),
@@ -303,7 +307,9 @@ fn draw_text(anim: Option<TextAnim>, layout: &Layout, m: &Xform, out: &mut Mask,
     };
     let lo = layout.bounds[0];
     let width = (layout.bounds[2] - lo).max(1e-3);
-    let stagger = a.stagger.clamp(0.0, 0.95);
+    // Typewriter reads as typing only if the characters are spread out: with no stagger it would
+    // reveal the whole line at once.
+    let stagger = if a.kind_in == 1 && a.stagger <= 0.0 { 0.9 } else { a.stagger }.clamp(0.0, 0.95);
     let slot = (1.0 - stagger).max(0.05);
     render::draw_animated(layout, m, out, origin, run, &move |g: &filmcraft_text::Glyph| {
         let frac = ((g.x - lo) / width).clamp(0.0, 1.0);

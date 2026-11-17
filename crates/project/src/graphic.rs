@@ -181,7 +181,7 @@ pub(crate) fn layer_defs() -> Vec<EffectDef> {
                 chc("text_in", "Text In", &TEXT_ANIM_OPTS, 0, A),
                 chc("text_out", "Text Out", &TEXT_ANIM_OPTS, 0, A),
                 fl("anim_ms", "Animation Duration", 600.0, (20.0, 60_000.0), (100.0, 3000.0), " ms", A),
-                fl("anim_stagger", "Character Stagger", 60.0, (0.0, 100.0), (0.0, 100.0), "%", A),
+                fl("anim_stagger", "Character Stagger", 0.0, (0.0, 100.0), (0.0, 100.0), "%", A),
             ],
         ),
         layer_def(
