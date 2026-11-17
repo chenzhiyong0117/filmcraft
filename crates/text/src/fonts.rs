@@ -684,7 +684,51 @@ pub fn fallback_for(c: char, prefer: FaceId) -> FaceId {
             return f.id;
         }
     }
+    // Non-Latin text in a Latin family (a Chinese line set in Inter, say) has nowhere else to go:
+    // probe the system faces, whose files are loaded on demand. Families that carry a Chinese name
+    // go first — they are the ones a CJK character is likely to be in.
+    if !c.is_ascii() {
+        if let Some(id) = system_fallback(c) {
+            return id;
+        }
+        let mut candidates: Vec<&Arc<Face>> =
+            faces.iter().filter(|f| f.info.origin != "bundled" && f.info.origin != CRAFT_ORIGIN && f.bytes.get().is_none()).collect();
+        candidates.sort_by_key(|f| f.info.family_zh.is_none());
+        for f in candidates {
+            if f.has_char(c) {
+                remember_system_fallback(c, f.id);
+                return f.id;
+            }
+        }
+    }
     prefer
+}
+
+/// Cached answers for the system fallback: loading a face just to check one character is not cheap.
+fn system_cache() -> &'static std::sync::RwLock<std::collections::HashMap<char, FaceId>> {
+    static CACHE: std::sync::OnceLock<std::sync::RwLock<std::collections::HashMap<char, FaceId>>> = std::sync::OnceLock::new();
+    CACHE.get_or_init(Default::default)
+}
+
+fn system_fallback(c: char) -> Option<FaceId> {
+    let hit = system_cache().read().unwrap_or_else(PoisonError::into_inner).get(&c).copied();
+    if hit.is_some() {
+        return hit;
+    }
+    let faces = all_faces();
+    let mut zh: Vec<&Arc<Face>> = faces.iter().filter(|f| f.info.family_zh.is_some() && f.info.origin != "bundled").collect();
+    zh.sort_by_key(|f| (f.info.italic, f.info.weight.abs_diff(400)));
+    for f in zh {
+        if f.has_char(c) {
+            remember_system_fallback(c, f.id);
+            return Some(f.id);
+        }
+    }
+    None
+}
+
+fn remember_system_fallback(c: char, id: FaceId) {
+    system_cache().write().unwrap_or_else(PoisonError::into_inner).insert(c, id);
 }
 
 #[cfg(test)]
@@ -803,6 +847,17 @@ mod tests {
         if let Some(expected) = expected {
             assert!(DirectorySource::system().dirs.contains(&expected), "{expected:?}");
         }
+    }
+
+    #[test]
+    fn a_chinese_character_in_a_latin_family_falls_back_to_a_system_face() {
+        scan_system();
+        if !all_faces().iter().any(|f| f.info.family_zh.is_some()) {
+            return; // no CJK family installed
+        }
+        let inter = resolve("Inter", "Regular").face;
+        let id = fallback_for('润', inter);
+        assert!(face(id).has_char('润'), "no installed face covers the character");
     }
 
     #[test]
