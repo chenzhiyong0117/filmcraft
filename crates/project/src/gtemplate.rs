@@ -703,240 +703,225 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         t.graphic.roll = Roll { mode: RollMode::CrawlLeft, start_off_screen: true, end_off_screen: true, ..Default::default() };
         v.push(t);
     }
-    // Two or three very large centred lines: the title is the words, nothing else.
+    // A single figure with its label and a hairline: the shape Bloomberg data slides use.
     {
-        let mut one = text(1, "Line 1", "一个季度赚钱", (960.0, 420.0), 150.0, "Bold");
+        let mut label = text(1, "Label", "研发投入占收入", (170.0, 400.0), 40.0, "Regular");
+        set(&mut label, "tracking", ParamValue::Float(60.0));
+        set(&mut label, "fill_color", rgb(0x9aa3ad));
+        let mut value = text(2, "Value", "60%", (150.0, 640.0), 220.0, "Bold");
+        set(&mut value, "tracking", ParamValue::Float(-10.0));
+        let mut rule = shape(3, "Rule", 0, (960.0, 800.0), (1580.0, 3.0), 0xffffff);
+        set(&mut rule, "opacity", ParamValue::Float(70.0));
+        let mut note = text(4, "Note", "每 100 美元收入里，60 美元投向研发", (170.0, 862.0), 36.0, "Regular");
+        set(&mut note, "fill_color", rgb(0x9aa3ad));
+        v.push(builtin(
+            "data-figure",
+            "Data – Figure",
+            "Data",
+            "A big number, its label and a hairline rule with a note underneath.",
+            6,
+            vec![label, rule, value, note],
+            vec![
+                ctl("label", "Label", 1, "text"),
+                ctl("value", "Value", 2, "text"),
+                ctl("note", "Note", 4, "text"),
+                ctl("value_color", "Value Color", 2, "fill_color"),
+                ctl("rule_color", "Rule Color", 3, "fill_color"),
+                slider("value_size", "Value Size", 2, "size", 60.0, 340.0),
+                ctl("font", "Font", 2, "font"),
+            ],
+        ));
+    }
+    // A name tag: a hairline bar, a name, a role — bottom left, the way interviews are credited.
+    {
+        let mut plate = shape(1, "Plate", 0, (560.0, 946.0), (900.0, 132.0), 0x000000);
+        set(&mut plate, "opacity", ParamValue::Float(55.0));
+        let bar = shape(2, "Bar", 0, (122.0, 946.0), (5.0, 104.0), 0xffffff);
+        let mut name = text(3, "Name", "Jordan Lee", (152.0, 920.0), 56.0, "SemiBold");
+        set(&mut name, "tracking", ParamValue::Float(20.0));
+        let mut role = text(4, "Role", "Chief Financial Officer · Bloomberg News", (154.0, 972.0), 34.0, "Regular");
+        set(&mut role, "fill_color", rgb(0x9aa3ad));
+        set(&mut role, "tracking", ParamValue::Float(40.0));
+        v.push(builtin(
+            "label-name-tag",
+            "Label – Name Tag",
+            "Labels",
+            "A name and a role line on a soft dark plate, with a hairline bar, for the lower left corner.",
+            8,
+            vec![plate, bar, name, role],
+            vec![
+                ctl("name", "Name", 3, "text"),
+                ctl("role", "Role", 4, "text"),
+                ctl("name_color", "Name Color", 3, "fill_color"),
+                ctl("role_color", "Role Color", 4, "fill_color"),
+                ctl("bar_color", "Bar Color", 2, "fill_color"),
+                ctl("plate_opacity", "Plate Opacity", 1, "opacity"),
+                slider("plate_width", "Plate Width", 1, "size", 300.0, 1800.0),
+                ctl("font", "Font", 3, "font"),
+            ],
+        ));
+    }
+    // A chapter number: the figure large on the left, a label under it, one hairline between.
+    {
+        let mut number = text(1, "Number", "01", (240.0, 520.0), 300.0, "Bold");
+        set(&mut number, "tracking", ParamValue::Float(-30.0));
+        set(&mut number, "opacity", ParamValue::Float(94.0));
+        let mut rule = shape(2, "Rule", 0, (620.0, 690.0), (760.0, 3.0), 0xffffff);
+        set(&mut rule, "opacity", ParamValue::Float(70.0));
+        let mut label = text(3, "Label", "成本结构", (240.0, 760.0), 48.0, "Regular");
+        set(&mut label, "tracking", ParamValue::Float(60.0));
+        set(&mut label, "fill_color", rgb(0x9aa3ad));
+        v.push(builtin(
+            "chapter-number",
+            "Chapter – Number",
+            "Titles",
+            "A large chapter number with a hairline and a label under it.",
+            6,
+            vec![number, rule, label],
+            vec![
+                ctl("number", "Number", 1, "text"),
+                ctl("label", "Label", 3, "text"),
+                ctl("number_color", "Number Color", 1, "fill_color"),
+                ctl("label_color", "Label Color", 3, "fill_color"),
+                slider("size", "Number Size", 1, "size", 80.0, 400.0),
+                ctl("position", "Position", 1, "position"),
+                ctl("font", "Font", 1, "font"),
+            ],
+        ));
+    }
+    // Two lines of heavy type, nothing else: the broadcast opener.
+    {
+        let mut one = text(1, "Line 1", "一个季度赚钱", (960.0, 470.0), 132.0, "Bold");
         set(&mut one, "align", ParamValue::Choice(1));
         set(&mut one, "tracking", ParamValue::Float(20.0));
-        let mut two = text(2, "Line 2", "不等于未来都好赚", (960.0, 596.0), 150.0, "Bold");
+        let mut two = text(2, "Line 2", "不等于未来都好赚", (960.0, 622.0), 132.0, "Bold");
         set(&mut two, "align", ParamValue::Choice(1));
         set(&mut two, "tracking", ParamValue::Float(20.0));
-        set(&mut two, "fill_color", rgb(0x94a3b8));
-        let rule = shape(3, "Rule", 0, (960.0, 512.0), (520.0, 8.0), 0x38bdf8);
+        set(&mut two, "fill_color", rgb(0x9aa3ad));
         v.push(builtin(
             "title-stacked",
             "Title – Stacked Lines",
             "Titles",
-            "One or two very large centred lines with an accent rule between them.",
+            "Two lines of heavy centred type and nothing else.",
             5,
-            vec![one, two, rule],
+            vec![one, two],
             vec![
                 ctl("line1", "Line 1", 1, "text"),
                 ctl("line2", "Line 2", 2, "text"),
                 ctl("line1_color", "Line 1 Color", 1, "fill_color"),
                 ctl("line2_color", "Line 2 Color", 2, "fill_color"),
-                ctl("rule_color", "Rule Color", 3, "fill_color"),
-                ctl("show_rule", "Show Rule", 3, "enabled"),
                 slider("size", "Text Size", 1, "size", 40.0, 240.0),
                 ctl("font", "Font", 1, "font"),
             ],
         ));
     }
-    // A quotation on a card, with the opening mark oversized behind the text.
+    // A quotation between two hairlines, the attribution small and tracked out underneath.
     {
-        let mut card = shape(1, "Card", 0, (960.0, 540.0), (1180.0, 520.0), 0x0f172a);
-        set(&mut card, "corner_radius", ParamValue::Float(14.0));
-        set(&mut card, "opacity", ParamValue::Float(92.0));
-        let mut quote = text(2, "Quote", "最贵的不是算力，是等待。", (960.0, 470.0), 76.0, "Medium");
+        let mut top = shape(1, "Top Rule", 0, (960.0, 330.0), (1180.0, 2.0), 0xffffff);
+        set(&mut top, "opacity", ParamValue::Float(40.0));
+        let mut quote = text(2, "Quote", "最贵的不是算力，是等待。", (960.0, 520.0), 88.0, "Medium");
         set(&mut quote, "align", ParamValue::Choice(1));
         set(&mut quote, "leading", ParamValue::Float(12.0));
-        let mut mark = text(3, "Quote Mark", "“", (470.0, 330.0), 240.0, "Bold");
-        set(&mut mark, "fill_color", rgb(0x38bdf8));
-        set(&mut mark, "opacity", ParamValue::Float(35.0));
-        let mut who = text(4, "Attribution", "—— 一位投资人的复盘", (960.0, 686.0), 40.0, "Regular");
+        let mut who = text(3, "Attribution", "一位投资人的复盘", (960.0, 700.0), 40.0, "Regular");
         set(&mut who, "align", ParamValue::Choice(1));
-        set(&mut who, "fill_color", rgb(0x94a3b8));
+        set(&mut who, "tracking", ParamValue::Float(60.0));
+        set(&mut who, "fill_color", rgb(0x9aa3ad));
+        let mut bottom = shape(4, "Bottom Rule", 0, (960.0, 770.0), (1180.0, 2.0), 0xffffff);
+        set(&mut bottom, "opacity", ParamValue::Float(40.0));
         v.push(builtin(
-            "title-quote-card",
-            "Title – Quote Card",
+            "title-quote",
+            "Title – Quote",
             "Titles",
-            "A quotation on a rounded card with an oversized opening mark and an attribution line.",
+            "A quotation between two hairlines with a tracked-out attribution.",
             6,
-            vec![card, mark, quote, who],
+            vec![top, quote, who, bottom],
             vec![
                 ctl("quote", "Quote", 2, "text"),
-                ctl("who", "Attribution", 4, "text"),
-                ctl("card_color", "Card Color", 1, "fill_color"),
+                ctl("who", "Attribution", 3, "text"),
                 ctl("quote_color", "Quote Color", 2, "fill_color"),
-                ctl("mark_color", "Mark Color", 3, "fill_color"),
-                slider("size", "Quote Size", 2, "size", 30.0, 160.0),
+                ctl("who_color", "Attribution Color", 3, "fill_color"),
+                ctl("rule_color", "Rule Color", 1, "fill_color"),
+                slider("size", "Quote Size", 2, "size", 40.0, 160.0),
                 ctl("font", "Font", 2, "font"),
             ],
         ));
     }
-    // A chapter opener: a huge number, a short label and a rule that grows away from the number.
+    // Two figures against each other, the second one white and the first one grey.
     {
-        let mut number = text(1, "Number", "01", (300.0, 470.0), 260.0, "Bold");
-        set(&mut number, "tracking", ParamValue::Float(-40.0));
-        let label = text(2, "Label", "成本结构", (330.0, 610.0), 64.0, "SemiBold");
-        let mut rule = shape(3, "Rule", 0, (900.0, 548.0), (600.0, 3.0), 0x38bdf8);
-        pin(&mut rule, 2, [true, false, true, false], [24.0, 0.0, 40.0, 0.0]);
+        let mut label1 = text(1, "Label 1", "上个季度", (240.0, 300.0), 38.0, "Regular");
+        set(&mut label1, "tracking", ParamValue::Float(60.0));
+        set(&mut label1, "fill_color", rgb(0x9aa3ad));
+        let mut value1 = text(2, "Value 1", "32%", (230.0, 430.0), 150.0, "Bold");
+        set(&mut value1, "fill_color", rgb(0x9aa3ad));
+        let mut rule = shape(3, "Rule", 0, (960.0, 570.0), (1440.0, 2.0), 0xffffff);
+        set(&mut rule, "opacity", ParamValue::Float(35.0));
+        let mut label2 = text(4, "Label 2", "本季度", (240.0, 690.0), 38.0, "Regular");
+        set(&mut label2, "tracking", ParamValue::Float(60.0));
+        set(&mut label2, "fill_color", rgb(0x9aa3ad));
+        let value2 = text(5, "Value 2", "41%", (230.0, 820.0), 150.0, "Bold");
         v.push(builtin(
-            "chapter-number",
-            "Chapter – Number",
-            "Titles",
-            "A large chapter number with a label and a rule that follows the label's width.",
-            6,
-            vec![number, label, rule],
+            "data-compare",
+            "Data – Compare",
+            "Comparisons",
+            "Two figures one above the other across a hairline; the lower one carries the emphasis.",
+            7,
+            vec![label1, value1, rule, label2, value2],
             vec![
-                ctl("number", "Number", 1, "text"),
-                ctl("label", "Label", 2, "text"),
-                ctl("number_color", "Number Color", 1, "fill_color"),
-                ctl("rule_color", "Rule Color", 3, "fill_color"),
-                ctl("position", "Position", 1, "position"),
+                ctl("label1", "Label 1", 1, "text"),
+                ctl("value1", "Value 1", 2, "text"),
+                ctl("label2", "Label 2", 4, "text"),
+                ctl("value2", "Value 2", 5, "text"),
+                ctl("value2_color", "Value 2 Color", 5, "fill_color"),
+                slider("size", "Value Size", 2, "size", 60.0, 260.0),
                 ctl("font", "Font", 2, "font"),
-                ctl("label_position", "Label Position", 2, "position"),
             ],
         ));
     }
-    // A title that types itself on, using the layer's own entrance animation.
+    // Three numbered rows over hairlines: the way a list runs on a data page.
     {
-        let mut title = text(1, "Title", "谁在为这轮上涨付钱", (960.0, 500.0), 120.0, "Bold");
+        let rows = [(360.0, "01", "算力一次付，折旧摊三年"), (540.0, "02", "推理成本按调用量线性涨"), (720.0, "03", "数据采购成本压不住")];
+        let mut layers = Vec::new();
+        let mut controls = Vec::new();
+        for (i, (y, n, line)) in rows.iter().enumerate() {
+            let base = (i * 3) as u64;
+            let mut rule = shape(base + 1, "Rule", 0, (960.0, y - 62.0), (1440.0, 2.0), 0xffffff);
+            set(&mut rule, "opacity", ParamValue::Float(28.0));
+            let mut num = text(base + 2, "Number", n, (250.0, *y), 54.0, "Bold");
+            set(&mut num, "tracking", ParamValue::Float(20.0));
+            set(&mut num, "fill_color", rgb(0x9aa3ad));
+            let body = text(base + 3, "Point", line, (390.0, *y), 62.0, "Medium");
+            layers.push(rule);
+            layers.push(num);
+            layers.push(body);
+            controls.push(ctl(&format!("point{}", i + 1), &format!("Point {}", i + 1), base + 3, "text"));
+            controls.push(ctl(&format!("number{}", i + 1), &format!("Number {}", i + 1), base + 2, "text"));
+        }
+        controls.push(ctl("text_color", "Text Color", 3, "fill_color"));
+        controls.push(ctl("rule_color", "Rule Color", 1, "fill_color"));
+        controls.push(ctl("font", "Font", 3, "font"));
+        v.push(builtin("list-points", "List – Numbered Rows", "Lists", "Three numbered rows separated by hairlines.", 9, layers, controls));
+    }
+    // One line that types itself on, with a hairline cursor that follows it.
+    {
+        let mut title = text(1, "Title", "谁在为这轮上涨付钱", (960.0, 520.0), 110.0, "Bold");
         set(&mut title, "align", ParamValue::Choice(1));
         set(&mut title, "tracking", ParamValue::Float(10.0));
         set(&mut title, "text_in", ParamValue::Choice(1));
         set(&mut title, "anim_ms", ParamValue::Float(1100.0));
         set(&mut title, "anim_stagger", ParamValue::Float(90.0));
-        let mut cursor = shape(2, "Cursor", 0, (1290.0, 520.0), (14.0, 120.0), 0x38bdf8);
-        set(&mut cursor, "opacity", ParamValue::Float(90.0));
-        pin(&mut cursor, 1, [true, false, false, false], [30.0, 0.0, 0.0, 0.0]);
         v.push(builtin(
             "title-typewriter",
             "Title – Typewriter",
             "Titles",
-            "A single line that types itself on character by character, with a cursor that follows it.",
+            "A line that types itself on character by character.",
             5,
-            vec![cursor, title],
+            vec![title],
             vec![
                 ctl("title", "Title", 1, "text"),
                 ctl("title_color", "Title Color", 1, "fill_color"),
-                ctl("cursor_color", "Cursor Color", 2, "fill_color"),
-                ctl("show_cursor", "Show Cursor", 2, "enabled"),
                 slider("type_ms", "Typing Time", 1, "anim_ms", 200.0, 4000.0),
                 slider("size", "Text Size", 1, "size", 40.0, 200.0),
                 ctl("font", "Font", 1, "font"),
-            ],
-        ));
-    }
-    // Two stacked lines facing each other across a divider: before / after, old / new.
-    {
-        let mut top = text(1, "Top", "改前：毛利 32%", (960.0, 420.0), 88.0, "SemiBold");
-        set(&mut top, "align", ParamValue::Choice(1));
-        let div = shape(2, "Divider", 0, (960.0, 540.0), (760.0, 3.0), 0x334155);
-        let mut bottom = text(3, "Bottom", "改后：毛利 41%", (960.0, 664.0), 88.0, "SemiBold");
-        set(&mut bottom, "align", ParamValue::Choice(1));
-        set(&mut bottom, "fill_color", rgb(0x38bdf8));
-        v.push(builtin(
-            "compare-two-lines",
-            "Comparison – Two Lines",
-            "Comparisons",
-            "Two stacked lines across a divider, the lower one in the accent colour.",
-            6,
-            vec![top, div, bottom],
-            vec![
-                ctl("top", "Top Line", 1, "text"),
-                ctl("bottom", "Bottom Line", 3, "text"),
-                ctl("top_color", "Top Color", 1, "fill_color"),
-                ctl("bottom_color", "Bottom Color", 3, "fill_color"),
-                ctl("divider_color", "Divider Color", 2, "fill_color"),
-                slider("size", "Text Size", 1, "size", 30.0, 140.0),
-                ctl("font", "Font", 1, "font"),
-            ],
-        ));
-    }
-    // Three numbered points, each one a dot, a number and a line of text.
-    {
-        let mut dots = Vec::new();
-        let mut texts = Vec::new();
-        let rows = [(300.0, "1", "算力成本一次付，折旧摊三年"), (540.0, "2", "推理成本按调用量线性涨"), (780.0, "3", "数据采购成本压不住")];
-        for (i, (y, n, line)) in rows.iter().enumerate() {
-            let uid = (i * 2) as u64;
-            let mut dot = shape(uid + 1, "Dot", 1, (300.0, *y), (56.0, 56.0), 0x38bdf8);
-            set(&mut dot, "opacity", ParamValue::Float(90.0));
-            let mut num = text(uid + 2, "Number", n, (300.0, *y + 4.0), 34.0, "Bold");
-            set(&mut num, "align", ParamValue::Choice(1));
-            set(&mut num, "fill_color", rgb(0x0b1220));
-            let body = text(uid + 11, "Point", line, (380.0, *y), 56.0, "Medium");
-            dots.push(dot);
-            texts.push(num);
-            texts.push(body);
-        }
-        let ctrls = vec![
-            ctl("point1", "Point 1", 11, "text"),
-            ctl("point2", "Point 2", 13, "text"),
-            ctl("point3", "Point 3", 15, "text"),
-            ctl("point1_position", "Point 1 Position", 11, "position"),
-            ctl("point2_position", "Point 2 Position", 13, "position"),
-            ctl("point3_position", "Point 3 Position", 15, "position"),
-            ctl("dot_color", "Dot Color", 1, "fill_color"),
-            ctl("text_color", "Text Color", 11, "fill_color"),
-            ctl("font", "Font", 11, "font"),
-        ];
-        let mut layers = Vec::new();
-        layers.extend(dots);
-        layers.extend(texts);
-        v.push(builtin(
-            "list-three-points",
-            "List – Three Points",
-            "Lists",
-            "Three numbered rows, each with a dot, a number and a line of text.",
-            8,
-            layers,
-            ctrls,
-        ));
-    }
-    // Solid bars behind the words, the way broadcast titles stack colour blocks.
-    {
-        let bar1 = shape(1, "Bar 1", 0, (960.0, 430.0), (900.0, 150.0), 0x1d4ed8);
-        let mut bar2 = shape(2, "Bar 2", 0, (960.0, 600.0), (900.0, 150.0), 0x0f172a);
-        set(&mut bar2, "opacity", ParamValue::Float(88.0));
-        let mut line1 = text(3, "Line 1", "先算清成本", (960.0, 430.0), 96.0, "Bold");
-        set(&mut line1, "align", ParamValue::Choice(1));
-        let mut line2 = text(4, "Line 2", "再谈估值", (960.0, 600.0), 96.0, "Bold");
-        set(&mut line2, "align", ParamValue::Choice(1));
-        v.push(builtin(
-            "title-color-bars",
-            "Title – Colour Bars",
-            "Titles",
-            "Two full-width bars behind two lines of text, broadcast style.",
-            5,
-            vec![bar1, bar2, line1, line2],
-            vec![
-                ctl("line1", "Line 1", 3, "text"),
-                ctl("line2", "Line 2", 4, "text"),
-                ctl("bar1_color", "Bar 1 Color", 1, "fill_color"),
-                ctl("bar2_color", "Bar 2 Color", 2, "fill_color"),
-                ctl("text_color", "Text Color", 3, "fill_color"),
-                ctl("text2_color", "Line 2 Color", 4, "fill_color"),
-                slider("size", "Text Size", 3, "size", 40.0, 160.0),
-                ctl("font", "Font", 3, "font"),
-            ],
-        ));
-    }
-    // A small corner stamp: a dot, a label and a value, pinned to the bottom right.
-    {
-        let mut plate = shape(1, "Plate", 0, (1600.0, 980.0), (520.0, 96.0), 0x0f172a);
-        set(&mut plate, "corner_radius", ParamValue::Float(12.0));
-        set(&mut plate, "opacity", ParamValue::Float(85.0));
-        let dot = shape(2, "Dot", 1, (1392.0, 980.0), (18.0, 18.0), 0x22c55e);
-        let mut label = text(3, "Label", "截至", (1424.0, 968.0), 32.0, "Regular");
-        set(&mut label, "fill_color", rgb(0x94a3b8));
-        let value = text(4, "Value", "2026-10-30 收盘", (1560.0, 968.0), 34.0, "SemiBold");
-        v.push(builtin(
-            "stamp-corner",
-            "Sticker – Corner Stamp",
-            "Stickers",
-            "A rounded plate in the bottom right corner with a dot, a label and a value.",
-            8,
-            vec![plate, dot, label, value],
-            vec![
-                ctl("label", "Label", 3, "text"),
-                ctl("value", "Value", 4, "text"),
-                ctl("plate_color", "Plate Color", 1, "fill_color"),
-                ctl("dot_color", "Dot Color", 2, "fill_color"),
-                ctl("show_dot", "Show Dot", 2, "enabled"),
-                ctl("position", "Position", 1, "position"),
-                ctl("font", "Font", 4, "font"),
             ],
         ));
     }
