@@ -228,6 +228,7 @@ pub(crate) fn to_param(template: &ParamValue, id: &str, v: &Value) -> Option<Par
             "stroke_type" | "stroke2_type" => graphic::STROKE_OPTS,
             "fill_kind" => graphic::FILL_KIND_OPTS,
             "shape" => SHAPE_OPTS,
+            "text_in" | "text_out" => &graphic::TEXT_ANIM_OPTS,
             _ => &[],
         };
         let n = name.to_ascii_lowercase().replace('_', " ");

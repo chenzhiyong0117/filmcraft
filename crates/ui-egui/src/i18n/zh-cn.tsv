@@ -3805,3 +3805,8 @@ font style	Heavy	重体
 
 	{count} characters selected: colours and styles apply to them	已选中 {count} 个字符：颜色和样式只作用于这些字
 	Clear Selection	清除选区
+	Text In	入场
+	Text Out	出场
+	Animation Duration	动画时长
+	Character Stagger	字符错峰
+	Character Scale	字符缩放

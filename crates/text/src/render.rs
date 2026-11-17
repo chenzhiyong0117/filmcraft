@@ -275,6 +275,62 @@ pub fn draw_run(l: &Layout, m: &Xform, out: &mut Mask, origin: (i32, i32), run: 
     }
 }
 
+/// How one glyph is drawn while a text animation runs: a scale about the glyph's own origin, a
+/// device-pixel offset and a coverage multiplier.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GlyphAnim {
+    pub scale: f32,
+    pub dx: f32,
+    pub dy: f32,
+    pub alpha: f32,
+}
+
+/// [`draw_run`] with every glyph placed and faded by `f` (None hides it).
+///
+/// Only an axis-uniform transform animates: a rotated or skewed one would need a full affine
+/// compose per glyph, so the text is drawn statically there. Underlines are skipped while an
+/// animation runs, since a rule cannot follow the glyphs apart.
+pub fn draw_animated(l: &Layout, m: &Xform, out: &mut Mask, origin: (i32, i32), run: Option<u16>, f: &dyn Fn(&Glyph) -> Option<GlyphAnim>) {
+    if !is_axis_uniform(m) {
+        draw_run(l, m, out, origin, run);
+        return;
+    }
+    let (ox, oy) = origin;
+    let s = m[0];
+    for g in l.glyphs.iter().filter(|g| run.is_none_or(|r| g.run == r)) {
+        let Some(a) = f(g) else { continue };
+        if a.alpha <= 0.0 || a.scale <= 0.0 {
+            continue;
+        }
+        let (x, y) = apply(m, g.x, g.y);
+        let px = g.size * s * a.scale;
+        if px < 0.5 {
+            continue;
+        }
+        let xd = x + a.dx;
+        let yd = y + a.dy;
+        let xi = xd.floor();
+        let Some(gm) = glyph_mask(g, px, xd - xi) else {
+            // A huge glyph's mask would be mostly clipped away: fill its outline instead, at full
+            // coverage (a faded huge glyph is rare enough not to matter).
+            let gm = compose(m, &[1.0, 0.0, 0.0, 1.0, g.x, g.y]);
+            fill_into(&glyph_path(g, &gm), out, -ox as f32, -oy as f32);
+            continue;
+        };
+        let left = xi as i32 + gm.left - ox;
+        let top = yd.round() as i32 + gm.top - oy;
+        if a.alpha >= 0.999 {
+            out.add(&gm.mask, left, top);
+        } else {
+            let mut scaled = gm.mask.clone();
+            for v in &mut scaled.a {
+                *v *= a.alpha;
+            }
+            out.add(&scaled, left, top);
+        }
+    }
+}
+
 /// Rasterise a layout into a tight mask; returns `(mask, x, y)` with the mask's device position.
 pub fn rasterize(l: &Layout, m: &Xform) -> (Mask, i32, i32) {
     let b = device_bounds(l, m);

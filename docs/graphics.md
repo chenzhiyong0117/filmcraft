@@ -29,6 +29,7 @@ kerning and ligatures, bidi, line breaking, all drawn as vectors in linear light
 | Text | `text` (Source Text), `font`, `font_style`, `size` (px), `align` (Left/Center/Right/Justify), `tracking` (1/1000 em), `kerning`, `ligatures`, `leading` (px added to the natural line height), `baseline_shift`, `faux_bold`, `faux_italic`, `caps` (Normal/All Caps/Small Caps), `underline`, `strikethrough`, `box_width` (0 = point text, else paragraph text wrapped at that width), `box_height` (paragraph text: lines that do not fit are not shown; 0 = as tall as the text) |
 | Shape | `shape` (Rectangle/Ellipse/Polygon/Path), `size` [w, h], `sides`, `corner_radius` (one radius for all four corners, at most half the shorter side; on the Program monitor, drag one of the four small circles just inside a selected rectangle's corners), `points` (path vertices relative to the layer origin) |
 | Appearance | `fill`, `fill_color`; `stroke`, `stroke_color`, `stroke_width`, `stroke_type` (Outer/Center/Inner) and the same for `stroke2`; `background`, `background_color`, `background_opacity`, `background_size` (padding), `background_radius`; `shadow`, `shadow_color`, `shadow_opacity`, `shadow_angle` (135° = down-right), `shadow_distance`, `shadow_size`, `shadow_blur` |
+| Animation | `text_in`, `text_out` (None/Typewriter/Fade/Character Scale/Flicker/Zoom In/Zoom Out), `anim_ms` (how long the entrance and the exit each run, 600 default), `anim_stagger` (how much of that span the characters are spread over, %; 0 animates them together) |
 | Transform | `position` (graphic canvas px), `anchor` (layer px), `scale`, `scale_width`, `uniform_scale`, `rotation`, `opacity` |
 
 Point text's origin is its alignment point on the first baseline (the click point of the Type
@@ -43,6 +44,17 @@ the corresponding layer value where none is set. `graphics.setCharStyle` accepts
 properties prefixed `stroke2`; snake_case names are also accepted. Colours are hex strings or
 `[r,g,b,a]`. Overrides persist in projects and follow text edits; `clear:true` removes them with
 the other character styles. Without a character selection, the controls edit layer values.
+
+### Text animation
+
+Text layers animate their characters in and out on their own: Text In and Text Out each pick one
+of Typewriter, Fade, Character Scale, Flicker, Zoom In and Zoom Out, running over Animation
+Duration on either end of the clip. Character Stagger spreads the characters over that span, so
+Typewriter reads left to right and Fade sweeps through the line; at 0 the whole line moves as one.
+Set them in the Text Properties dialog (the wrench next to Text); they are also ordinary
+layer properties you can keyframe and address with `graphics.set`. Times are measured from the
+clip's own start and end, so trimming the clip moves the animation with it. The parameters are ordinary layer properties: keyframe them, address them with
+`graphics.set` (`{"text_in": "typewriter"}` or an index), and they round-trip in projects.
 
 ### Point text and paragraph text
 

@@ -17,6 +17,9 @@ use filmcraft_time::Tick;
 use crate::effect::{EffectDef, EffectInstance, EffectKind, ParamDef, ParamKind};
 use crate::keyframe::{Param, ParamValue};
 
+/// Text-layer entrance and exit animations, indexed by `graphic_text`'s `text_in` / `text_out`.
+pub const TEXT_ANIM_OPTS: [&str; 7] = ["None", "Typewriter", "Fade", "Character Scale", "Flicker", "Zoom In", "Zoom Out"];
+
 pub const TEXT_LAYER: &str = "graphic_text";
 pub const SHAPE_LAYER: &str = "graphic_shape";
 
@@ -150,6 +153,7 @@ fn layer_def(id: &'static str, name: &'static str, mut params: Vec<ParamDef>) ->
 pub(crate) fn layer_defs() -> Vec<EffectDef> {
     const X: &str = "Text";
     const S: &str = "Shape";
+    const A: &str = "Animation";
     vec![
         layer_def(
             TEXT_LAYER,
@@ -174,6 +178,10 @@ pub(crate) fn layer_defs() -> Vec<EffectDef> {
                 fl("box_width", "Text Box Width", 0.0, (0.0, 100_000.0), (0.0, 3840.0), "", X),
                 fl("box_height", "Text Box Height", 0.0, (0.0, 100_000.0), (0.0, 2160.0), "", X),
                 bo("vertical", "Vertical Text", false, X),
+                chc("text_in", "Text In", &TEXT_ANIM_OPTS, 0, A),
+                chc("text_out", "Text Out", &TEXT_ANIM_OPTS, 0, A),
+                fl("anim_ms", "Animation Duration", 600.0, (20.0, 60_000.0), (100.0, 3000.0), " ms", A),
+                fl("anim_stagger", "Character Stagger", 60.0, (0.0, 100.0), (0.0, 100.0), "%", A),
             ],
         ),
         layer_def(
@@ -295,6 +303,13 @@ pub struct TextProps {
     pub vertical: bool,
     /// Per-character style overrides as *byte* ranges of `text` (sorted, non-overlapping).
     pub runs: Vec<(std::ops::Range<usize>, crate::graphic_design::CharStyle)>,
+    /// Entrance / exit animation kinds (index into [`TEXT_ANIM_OPTS`]).
+    pub anim_in: u32,
+    pub anim_out: u32,
+    /// Milliseconds the entrance and the exit each take.
+    pub anim_ms: f32,
+    /// Share (0..1) of that time over which the characters are staggered.
+    pub anim_stagger: f32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -319,6 +334,9 @@ pub enum LayerContent {
 pub struct LayerSpec {
     pub name: String,
     pub enabled: bool,
+    /// Where a text layer's entrance / exit animation stands at this time (None for shapes and
+    /// for text with both kinds set to None).
+    pub anim: Option<TextAnim>,
     /// Stable layer id within the clip (0 = none).
     pub uid: u64,
     /// Responsive Design – Position.
@@ -326,6 +344,35 @@ pub struct LayerSpec {
     pub content: LayerContent,
     pub appearance: Appearance,
     pub transform: LayerTransform,
+}
+
+/// A text layer's animation position: `p_in` runs 0→1 after the clip starts, `p_out` 1→0 before
+/// it ends; `stagger` is the share of either span the characters spread over.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextAnim {
+    pub kind_in: u32,
+    pub kind_out: u32,
+    pub p_in: f32,
+    pub p_out: f32,
+    pub stagger: f32,
+}
+
+/// The animation of `spec` at clip time `u` of a clip `d` long, or None when it has none.
+pub fn text_anim_at(spec: &LayerSpec, u: Tick, d: Tick) -> Option<TextAnim> {
+    let LayerContent::Text(t) = &spec.content else { return None };
+    if t.anim_in == 0 && t.anim_out == 0 {
+        return None;
+    }
+    let ms = (t.anim_ms as f64 / 1000.0).clamp(0.001, 3600.0);
+    let u = u.seconds().clamp(0.0, d.seconds().max(0.0));
+    let left = (d.seconds() - u).max(0.0);
+    Some(TextAnim {
+        kind_in: t.anim_in,
+        kind_out: t.anim_out,
+        p_in: (u / ms).clamp(0.0, 1.0) as f32,
+        p_out: (left / ms).clamp(0.0, 1.0) as f32,
+        stagger: (t.anim_stagger / 100.0).clamp(0.0, 1.0),
+    })
 }
 
 fn val(e: &EffectInstance, id: &str, t: Tick) -> ParamValue {
@@ -389,6 +436,10 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
                 box_width: ff(e, "box_width", t).max(0.0),
                 box_height: ff(e, "box_height", t).max(0.0),
                 vertical: bb(e, "vertical", t),
+                anim_in: ch(e, "text_in", t),
+                anim_out: ch(e, "text_out", t),
+                anim_ms: ff(e, "anim_ms", t).clamp(1.0, 60_000.0),
+                anim_stagger: ff(e, "anim_stagger", t).clamp(0.0, 100.0),
             }
         }),
         SHAPE_LAYER => {
@@ -438,6 +489,7 @@ pub fn eval_layer(e: &EffectInstance, t: Tick, frame: (u32, u32)) -> Option<Laye
     let sw = if bb(e, "uniform_scale", t) { s } else { ff(e, "scale_width", t) as f64 / 100.0 };
     Some(LayerSpec {
         name: ss(e, "name", t),
+        anim: None,
         enabled: e.enabled,
         uid: e.layer.as_ref().map_or(0, |x| x.uid),
         pin: e.layer.as_ref().and_then(|x| x.pin.clone()).filter(|p| p.any()),
@@ -561,6 +613,31 @@ pub fn layer_indices(effects: &[EffectInstance]) -> Vec<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_animation_runs_over_the_clip() {
+        let mut e = new_text_layer("Hi", Vec2::new(10.0, 10.0), 40.0);
+        let d = Tick::from_seconds_f64(4.0);
+        let spec = eval_layer(&e, Tick::ZERO, (400, 300)).unwrap();
+        assert!(text_anim_at(&spec, Tick::ZERO, d).is_none(), "no animation by default");
+        e.params.get_mut("text_in").unwrap().value = ParamValue::Choice(1);
+        e.params.get_mut("anim_ms").unwrap().value = ParamValue::Float(1000.0);
+        e.params.get_mut("anim_stagger").unwrap().value = ParamValue::Float(50.0);
+        let spec = eval_layer(&e, Tick::ZERO, (400, 300)).unwrap();
+        let a = text_anim_at(&spec, Tick::from_seconds_f64(0.5), d).expect("running");
+        assert_eq!(a.kind_in, 1);
+        assert!((a.p_in - 0.5).abs() < 1e-3);
+        assert!((a.p_out - 1.0).abs() < 1e-3);
+        assert!((a.stagger - 0.5).abs() < 1e-3);
+        // the exit runs over the last second
+        let a = text_anim_at(&spec, Tick::from_seconds_f64(3.5), d).expect("running");
+        assert!((a.p_in - 1.0).abs() < 1e-3);
+        assert!((a.p_out - 0.5).abs() < 1e-3);
+        // a shape layer has no text animation at all
+        let sh = new_shape_layer(0, Vec2::new(100.0, 100.0), Vec2::new(200.0, 100.0), Vec::new());
+        let sspec = eval_layer(&sh, Tick::ZERO, (400, 300)).unwrap();
+        assert!(text_anim_at(&sspec, Tick::ZERO, d).is_none());
+    }
 
     #[test]
     fn layers_round_trip_and_evaluate() {

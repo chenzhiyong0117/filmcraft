@@ -840,3 +840,34 @@ fn the_eyedropper_fills_a_graphic_colour_from_the_program_picture() {
     assert!(picked, "filling disarms the eyedropper");
     assert_ne!(text_param(&mut d, clip, "fill_color"), before, "the eyedropper filled the Fill colour from the Program picture");
 }
+
+/// The Text Properties wrench sets a text layer's entrance animation, and it plays.
+#[test]
+fn the_text_properties_dialog_sets_an_entrance_animation() {
+    let mut d = Driver::demo();
+    let clip = d.ok("engine.execute", json!({"command": "graphics.newText", "params": {"text": "Night Drive"}}))["clip"].as_u64().expect("graphic clip");
+    d.ok("engine.execute", json!({"command": "timeline.select", "params": {"clips": [clip]}}));
+    d.ok("ui.panel.show", json!({"panel": "Properties"}));
+    d.ok("ui.set", json!({"focused": "Properties"}));
+    d.frames(4);
+    d.ok("ui.click", json!({"id": "graphics.textProperties"}));
+    d.frames(3);
+    d.ok("ui.click", json!({"id": "graphics.textProperties.animIn"}));
+    d.frames(3);
+    pick(&mut d, "Typewriter");
+    d.ok("ui.click", json!({"id": "graphics.textProperties.ok"}));
+    d.frames(3);
+    let it = d.harness.state().session.active_sequence().unwrap().find_item(filmcraft_project::ClipId(clip)).unwrap().1.clone();
+    let mt = it.effect_time_at(filmcraft_time::Tick::ZERO);
+    let layer = it.effects.iter().find(|e| e.effect == "graphic_text").unwrap();
+    assert_eq!(layer.param("text_in").unwrap().value_at(mt), filmcraft_project::ParamValue::Choice(1), "Text In is Typewriter");
+    // and the renderer animates it: the first frame is empty, a second in it is not
+    let ink = |d: &mut Driver, secs: f64| {
+        d.ok("engine.execute", json!({"command": "playhead.set", "params": {"seconds": secs}}));
+        let img = d.harness.state().session.render_program(1.0).unwrap();
+        img.px.chunks(4).filter(|p| p[3] > 0.5).count()
+    };
+    let start = ink(&mut d, 0.0);
+    let later = ink(&mut d, 1.0);
+    assert!(start < later / 4, "the line types itself on: {start} of {later}");
+}

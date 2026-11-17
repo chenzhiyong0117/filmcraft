@@ -232,6 +232,10 @@ mod ime_byte_delete_tests {
             box_height: 0.0,
             vertical: false,
             runs: Vec::new(),
+            anim_in: 0,
+            anim_out: 0,
+            anim_ms: 600.0,
+            anim_stagger: 60.0,
         };
         let view = super::LayerView {
             clip: ClipId(1),
@@ -239,6 +243,7 @@ mod ime_byte_delete_tests {
             spec: LayerSpec {
                 name: "Text".into(),
                 enabled: true,
+                anim: None,
                 uid: 0,
                 pin: None,
                 content: LayerContent::Text(props),

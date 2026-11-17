@@ -946,3 +946,25 @@ fn applied_effects_render_the_same_before_or_after_the_intrinsic_ones() {
     }
     check(s, clip, "video clip");
 }
+
+#[test]
+fn text_animation_props_set_and_evaluate() {
+    let mut s = demo();
+    let r = s.execute("graphics.newText", json!({"text": "Night Drive"})).unwrap();
+    let clip = ClipId(r["clip"].as_u64().unwrap());
+    s.execute("graphics.set", json!({"clip": clip.0, "props": {"text_in": "typewriter", "text_out": "fade", "anim_ms": 900, "anim_stagger": 25}})).unwrap();
+    let spec = layers(&s, clip)[0].clone();
+    let filmcraft_project::graphic::LayerContent::Text(t) = &spec.content else { panic!("a text layer") };
+    assert_eq!(t.anim_in, 1);
+    assert_eq!(t.anim_out, 2);
+    assert_eq!(t.anim_ms, 900.0);
+    assert_eq!(t.anim_stagger, 25.0);
+    // a choice out of range is rejected rather than silently clamped
+    let bad = s.execute("graphics.set", json!({"clip": clip.0, "props": {"text_in": "wobble"}}));
+    assert!(bad.is_err(), "unknown animation names are refused");
+    // and the animation is timed from the clip, not the sequence
+    let d = filmcraft_time::Tick::from_seconds_f64(4.0);
+    let a = filmcraft_project::graphic::text_anim_at(&spec, filmcraft_time::Tick::from_seconds_f64(0.45), d).expect("running");
+    assert_eq!(a.kind_in, 1);
+    assert!(a.p_in > 0.4 && a.p_in < 0.6, "{}", a.p_in);
+}

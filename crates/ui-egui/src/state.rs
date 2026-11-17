@@ -1058,6 +1058,14 @@ pub struct TextPropsDialog {
     pub ligatures: bool,
     /// Ligatures when the dialog opened.
     pub ligatures_was: bool,
+    /// Text In / Text Out animation (index into `TEXT_ANIM_OPTS`), its span in ms and the share
+    /// of that span the characters are staggered over (percent).
+    pub anim_in: u32,
+    pub anim_out: u32,
+    pub anim_ms: f32,
+    pub anim_stagger: f32,
+    /// The four animation values when the dialog opened (nothing is written when unchanged).
+    pub anim_was: (u32, u32, f32, f32),
 }
 
 /// A character range the Type tool had selected when its edit last ran, in character (not byte)

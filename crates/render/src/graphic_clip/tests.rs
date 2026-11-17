@@ -505,3 +505,40 @@ fn style_runs_that_own_no_glyph_cost_no_colour_group() {
     assert!(t.elapsed() < std::time::Duration::from_secs(15), "{:?}", t.elapsed());
     assert!(ink_box(&img).is_some(), "the letter is still drawn");
 }
+
+/// Total coverage of the layer at media time `mt`, and the ink box.
+fn text_ink(item: &TrackItem, mt: Tick, size: (usize, usize)) -> (f32, Option<[usize; 4]>) {
+    let mut img = Image::new(size.0, size.1);
+    render_graphic(item, mt, (size.0 as u32, size.1 as u32), &Affine::IDENTITY, &mut img);
+    let sum = img.px.iter().skip(3).step_by(4).sum::<f32>();
+    (sum, ink_box(&img))
+}
+
+#[test]
+fn a_text_fade_animation_thins_the_coverage_over_the_clip() {
+    let mut e = new_text_layer("AAAA", Vec2::new(20.0, 100.0), 60.0);
+    set(&mut e, "text_in", ParamValue::Choice(2));
+    set(&mut e, "anim_ms", ParamValue::Float(1000.0));
+    set(&mut e, "anim_stagger", ParamValue::Float(0.0));
+    let it = graphic_item(vec![e]);
+    let (start, _) = text_ink(&it, Tick::ZERO, (400, 300));
+    let (mid, _) = text_ink(&it, Tick::from_seconds_f64(0.5), (400, 300));
+    let (done, _) = text_ink(&it, Tick::from_seconds_f64(2.0), (400, 300));
+    assert!(start < done * 0.05, "the entrance starts empty: {start} vs {done}");
+    assert!(mid > done * 0.25 && mid < done * 0.75, "half way through it is half opaque: {mid} of {done}");
+}
+
+#[test]
+fn a_typewriter_reveals_its_characters_in_reading_order() {
+    let mut e = new_text_layer("AAAA", Vec2::new(20.0, 100.0), 60.0);
+    set(&mut e, "text_in", ParamValue::Choice(1));
+    set(&mut e, "anim_ms", ParamValue::Float(1000.0));
+    set(&mut e, "anim_stagger", ParamValue::Float(90.0));
+    let it = graphic_item(vec![e]);
+    let (_, whole) = text_ink(&it, Tick::from_seconds_f64(2.0), (400, 300));
+    let (_, part) = text_ink(&it, Tick::from_seconds_f64(0.55), (400, 300));
+    let whole = whole.expect("the finished line has ink");
+    let part = part.expect("some characters are up half way");
+    assert!(part[2] < whole[2], "fewer characters are up: {part:?} vs {whole:?}");
+    assert_eq!(part[0], whole[0], "the first character is up already");
+}

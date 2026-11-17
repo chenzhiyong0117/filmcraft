@@ -545,6 +545,16 @@ fn text_section_header(
     if wresp.on_hover_text(tl!("Text Properties")).clicked() {
         let flag = |id: &str| pv(e, id, mt).as_bool().unwrap_or(false);
         let ligatures = flag("ligatures");
+        let anim_in = match pv(e, "text_in", mt) {
+            ParamValue::Choice(c) => c,
+            _ => 0,
+        };
+        let anim_out = match pv(e, "text_out", mt) {
+            ParamValue::Choice(c) => c,
+            _ => 0,
+        };
+        let anim_ms = pv(e, "anim_ms", mt).as_f64().unwrap_or(600.0) as f32;
+        let anim_stagger = pv(e, "anim_stagger", mt).as_f64().unwrap_or(0.0) as f32;
         app.ui.text_props_dialog = Some(TextPropsDialog {
             clip: clip.0,
             layer: l,
@@ -552,6 +562,11 @@ fn text_section_header(
             vertical: flag("vertical"),
             ligatures,
             ligatures_was: ligatures,
+            anim_in,
+            anim_out,
+            anim_ms,
+            anim_stagger,
+            anim_was: (anim_in, anim_out, anim_ms, anim_stagger),
         });
     }
     open
@@ -913,6 +928,33 @@ pub fn dialogs(app: &mut FilmcraftApp, ctx: &egui::Context) {
         let r = ui.checkbox(&mut d.ligatures, tl!("Ligatures"));
         elems.push(("graphics.textProperties.ligatures".into(), r.rect, "Ligatures"));
         ui.add_space(6.0);
+        ui.label(tl!("Text Animation"));
+        let mut pick = |ui: &mut egui::Ui, cur: &mut u32, salt: &str, label: &'static str, id: &'static str| {
+            let r = craft_ui::ComboBox::from_id_salt(salt)
+                .selected_text(crate::i18n::t(graphic::TEXT_ANIM_OPTS.get(*cur as usize).copied().unwrap_or("None")))
+                .width(150.0)
+                .show_ui(ui, |ui| {
+                    for (i, o) in graphic::TEXT_ANIM_OPTS.iter().enumerate() {
+                        ui.selectable_value(cur, i as u32, crate::i18n::t(o));
+                    }
+                });
+            elems.push((format!("graphics.textProperties.{id}"), r.response.rect, label));
+        };
+        ui.horizontal(|ui| {
+            ui.label(tl!("Text In"));
+            pick(ui, &mut d.anim_in, "gfx-anim-in", "Text In", "animIn");
+            ui.label(tl!("Text Out"));
+            pick(ui, &mut d.anim_out, "gfx-anim-out", "Text Out", "animOut");
+        });
+        ui.horizontal(|ui| {
+            ui.label(tl!("Animation Duration"));
+            let r = ui.add(egui::DragValue::new(&mut d.anim_ms).range(20.0..=60_000.0).speed(5.0).suffix(" ms"));
+            elems.push(("graphics.textProperties.animMs".into(), r.rect, "Animation Duration"));
+            ui.label(tl!("Character Stagger"));
+            let r = ui.add(egui::DragValue::new(&mut d.anim_stagger).range(0.0..=100.0).speed(0.5).suffix("%"));
+            elems.push(("graphics.textProperties.animStagger".into(), r.rect, "Character Stagger"));
+        });
+        ui.add_space(6.0);
         ui.horizontal(|ui| {
             let r = ui.button(tl!("Cancel"));
             elems.push(("graphics.textProperties.cancel".into(), r.rect, "Cancel"));
@@ -940,6 +982,18 @@ pub fn dialogs(app: &mut FilmcraftApp, ctx: &egui::Context) {
         run("graphics.setTextType", json!({"type": if d.paragraph { "paragraph" } else { "point" }}));
         if d.ligatures != d.ligatures_was {
             run("graphics.set", json!({"props": {"ligatures": d.ligatures}}));
+        }
+        if (d.anim_in, d.anim_out, d.anim_ms, d.anim_stagger) != d.anim_was {
+            let name = |i: u32| graphic::TEXT_ANIM_OPTS.get(i as usize).copied().unwrap_or("None");
+            run(
+                "graphics.set",
+                json!({"props": {
+                    "text_in": name(d.anim_in),
+                    "text_out": name(d.anim_out),
+                    "anim_ms": d.anim_ms,
+                    "anim_stagger": d.anim_stagger,
+                }}),
+            );
         }
         // the text being typed into may have been rewritten
         app.ui.gfx_edit = None;
