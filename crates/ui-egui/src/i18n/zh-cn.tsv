@@ -1928,8 +1928,6 @@
 	Label Defaults	标签默认值
 	Label speakers	标记说话人
 	Labels	标签
-	Plate Opacity	底板不透明度
-	Plate Width	底板宽度
 	Large Hall	大厅
 	Large Trim Offset	大修剪偏移
 	Large Volume Adjustment	大音量调整
@@ -3812,22 +3810,3 @@ font style	Heavy	重体
 	Animation Duration	动画时长
 	Character Stagger	字符错峰
 	Character Scale	字符缩放
-	Data	数据
-	Comparisons	对照
-	Lists	列表
-	Data – Figure	数据 · 大数字
-	Label – Name Tag	标签 · 人名条
-	Chapter – Number	章节 · 编号
-	Title – Stacked Lines	标题 · 两行大字
-	Title – Quote	标题 · 引文
-	Data – Compare	数据 · 上下对比
-	List – Numbered Rows	列表 · 编号行
-	Title – Typewriter	标题 · 打字机
-	A big number, its label and a hairline rule with a note underneath.	大数字 + 上方标签 + 一条细线 + 下方注释。
-	A name and a role line on a soft dark plate, with a hairline bar, for the lower left corner.	左下角：半透明深色底板上放人名与职务，左侧一条细竖线。
-	A large chapter number with a hairline and a label under it.	大号章节数字，下压一条细线和一个标签。
-	Two lines of heavy centred type and nothing else.	两行重磅居中大字，不加任何装饰。
-	A quotation between two hairlines with a tracked-out attribution.	引文夹在两条细线之间，出处用拉开字距的小字。
-	Two figures one above the other across a hairline; the lower one carries the emphasis.	两个数字上下排列、中间一条细线，下面那个是重点。
-	Three numbered rows separated by hairlines.	三行编号内容，行间用细线分隔。
-	A line that types itself on character by character.	单行文字逐字打出。
