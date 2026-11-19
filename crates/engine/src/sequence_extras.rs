@@ -463,10 +463,10 @@ pub(crate) fn close_sequence_gap(q: &mut Sequence, g: TimeRange, markers: bool) 
     for t in q.video_tracks.iter_mut().chain(q.audio_tracks.iter_mut()) {
         edit::shift_track_from(t, g.end(), Tick::ZERO - g.duration);
     }
-    for t in &mut q.caption_tracks {
-        for c in t.captions.iter_mut().filter(|c| c.start >= g.end()) {
-            c.start -= g.duration;
-        }
+    // the caption tracks follow the same rule as `edit::close_gap`: unless they are locked or their
+    // sync lock is off, and a caption that straddles the gap is cut exactly like the picture is
+    for t in q.caption_tracks.iter_mut().filter(|t| !t.locked && t.sync_lock) {
+        edit::captions::extract_range(t, g);
     }
     if markers {
         crate::sequence_tools::ripple_markers(&mut q.markers, g.end(), Tick::ZERO - g.duration);

@@ -626,10 +626,19 @@ fn select_track_select_captions(app: &mut FilmcraftApp, seq: &Sequence, t: Tick,
     let _ = app.session.execute("captions.select", json!({"captions": captions, "add": true}));
 }
 
-/// The captions a Track Select drag moves with its clips, in the same undo step. None when the drop
-/// copies (Option) or inserts (Cmd): an insert already carries the sync-locked caption tracks.
-fn track_select_drag_captions(app: &FilmcraftApp, copying: bool, inserting: bool) -> Vec<u64> {
-    if copying || inserting || !matches!(app.ui.tool, Tool::TrackSelectForward | Tool::TrackSelectBackward) {
+/// The captions a drag moves with its clips, in the same undo step. Empty when the drop copies
+/// (Option) or inserts (Cmd): an insert already carries the sync-locked caption tracks.
+///
+/// The Track Select tools always take the selected captions along. The plain Selection tool takes
+/// them when the whole clip selection is what is being dragged — a marquee across clip and caption
+/// tracks then moves as one — but pulling a single clip out of a bigger selection leaves the
+/// captions where they are, as Premiere does.
+fn track_select_drag_captions(app: &FilmcraftApp, clips: &[ClipId], copying: bool, inserting: bool) -> Vec<u64> {
+    if copying || inserting || app.session.state.caption_selection.is_empty() {
+        return Vec::new();
+    }
+    let track_select = matches!(app.ui.tool, Tool::TrackSelectForward | Tool::TrackSelectBackward);
+    if !track_select && !clips.iter().all(|c| app.session.state.selection.contains(c)) {
         return Vec::new();
     }
     app.session.state.caption_selection.iter().map(|c| c.0).collect()
@@ -890,7 +899,7 @@ fn commit_drag(app: &mut FilmcraftApp, ctx: &egui::Context, resp: &egui::Respons
                     // a caption selection made with the clips (a marquee across both) rides along
                     // in the same command, so the whole drag is one edit and one undo step
                     let copying = copy || mods.alt;
-                    let captions = track_select_drag_captions(app, copying, mods.command);
+                    let captions = track_select_drag_captions(app, &clips, copying, mods.command);
                     Some(
                         app.session
                             .execute("timeline.move", json!({"moves": moves, "insert": mods.command, "linked": false, "copy": copying, "captions": captions})),

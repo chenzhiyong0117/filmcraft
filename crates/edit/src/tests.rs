@@ -369,6 +369,34 @@ fn close_gap_works() {
 }
 
 #[test]
+fn closing_a_gap_takes_the_sync_locked_captions_with_it() {
+    let mut fx = Fx::new();
+    let v1 = fx.v(0);
+    let c1 = fx.add_caption_track("C1", CaptionFormat::Subtitle);
+    fx.put(v1, 0, 10, 0);
+    fx.put(v1, 25, 10, 0);
+    fx.add_caption(c1, 2, 4, "before");
+    fx.add_caption(c1, 12, 4, "inside");
+    fx.add_caption(c1, 30, 4, "after");
+    close_gap(&mut fx.seq, v1, f(15)).unwrap();
+    // the caption inside the closed gap goes, the one after it shifts with the picture
+    assert_eq!(fx.caption_spans(c1), vec![(2, 4, "before".to_string()), (15, 4, "after".to_string())]);
+}
+
+#[test]
+fn closing_a_gap_leaves_captions_alone_when_their_sync_lock_is_off() {
+    let mut fx = Fx::new();
+    let v1 = fx.v(0);
+    let c1 = fx.add_caption_track("C1", CaptionFormat::Subtitle);
+    fx.seq.caption_tracks[0].sync_lock = false;
+    fx.put(v1, 0, 10, 0);
+    fx.put(v1, 25, 10, 0);
+    fx.add_caption(c1, 30, 4, "after");
+    close_gap(&mut fx.seq, v1, f(15)).unwrap();
+    assert_eq!(fx.caption_spans(c1), vec![(30, 4, "after".to_string())]);
+}
+
+#[test]
 fn reversed_trim_uses_the_handle_its_playback_direction_consumes() {
     let mut fx = Fx::new();
     let v1 = fx.v(0);

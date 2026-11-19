@@ -411,6 +411,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     }
 
     // ---- track headers
+    draw_drag_axis(app, &painter, seq, &layout, content, ruler, rate, &t);
     draw_headers(app, ui, seq, &rows, rect, vclip, aclip, &t);
     // divider between video and audio
     let div = Rect::from_min_max(pos2(rect.min.x, split_y), pos2(content.max.x, split_y + DIVIDER_H));
@@ -594,6 +595,36 @@ fn animate_view(app: &mut FilmcraftApp, ctx: &egui::Context, content: Rect, seq_
         v.scroll = v.scroll.clamp(0.0, max_scroll(seconds, content.width(), v.pps));
         v.target_scroll = v.target_scroll.clamp(0.0, max_scroll(seconds, content.width(), v.target_pps));
     }
+}
+
+/// The magnet axis a drag hangs on: a vertical guide at the first frame of the clips being dragged,
+/// with that frame's number and timecode written on it, so a drop is legible without counting
+/// pixels. Snap lines (drawn with the playhead below) still mark the exact edge being snapped to.
+#[allow(clippy::too_many_arguments)]
+fn draw_drag_axis(app: &mut FilmcraftApp, painter: &egui::Painter, seq: &Sequence, layout: &Layout, content: Rect, ruler: Rect, rate: FrameRate, t: &Tokens) {
+    let Some(Drag::Move { clips, offset, track_delta, new_track, .. }) = app.tl.drag.as_ref() else { return };
+    if *offset == Tick::ZERO && *track_delta == 0 && new_track.is_none() {
+        return;
+    }
+    let Some(start) = clips.iter().filter_map(|c| seq.find_item(*c).map(|(_, it)| (it.start + *offset).max(Tick::ZERO))).min() else { return };
+    let x = layout.x_of(start);
+    if x < content.min.x - 0.5 || x > content.max.x + 0.5 {
+        return;
+    }
+    let line = Stroke::new(1.0, t.accent.gamma_multiply(0.85));
+    painter.line_segment([pos2(x, ruler.max.y), pos2(x, content.max.y)], line);
+    for y in [ruler.max.y, content.max.y] {
+        let d = if y == ruler.max.y { 1.0 } else { -1.0 };
+        painter.add(egui::Shape::convex_polygon(vec![pos2(x - 4.0, y), pos2(x + 4.0, y), pos2(x, y + 5.0 * d)], t.accent, Stroke::NONE));
+    }
+    let frame = rate.frame_at(start);
+    let text = format!("{frame}f  {}", format_time(start, rate, seq.settings.drop_frame, seq.settings.display, seq.settings.sample_rate as i64));
+    let galley = painter.layout_no_wrap(text.clone(), Tokens::ui(11.0), Color32::from_rgb(16, 16, 20));
+    let chip = Rect::from_min_size(pos2(x + 4.0, content.min.y + 2.0), galley.size() + vec2(8.0, 4.0));
+    let chip = chip.translate(vec2(if chip.max.x > content.max.x { -chip.width() - 8.0 } else { 0.0 }, 0.0));
+    painter.rect_filled(chip, 3.0, t.accent);
+    painter.galley(chip.min + vec2(4.0, 2.0), galley.clone(), Color32::from_rgb(16, 16, 20));
+    app.auto.add("timeline.dragAxis", chip, &text);
 }
 
 /// The clips in the visible rows: each track's items (with their drag previews, copies,

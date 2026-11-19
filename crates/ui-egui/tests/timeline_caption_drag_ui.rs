@@ -176,3 +176,29 @@ fn dragging_a_selected_clip_moves_the_captions_with_it_too() {
     assert_eq!(d.caption_start(cap), 0);
     assert_eq!(d.start_of(clip), 0);
 }
+
+/// While a drag is in flight the timeline shows a magnet axis on the first frame of what is being
+/// dragged, labelled with that frame, so the drop is legible without counting pixels.
+#[test]
+fn a_drag_shows_the_magnet_axis_on_the_frame_it_will_land_on() {
+    let mut d = Driver::demo();
+    let (clip, _cap) = d.setup();
+    let clip_rect = d.rect(&format!("timeline.clip.{}", clip.0));
+    let from = clip_rect.center();
+    let dx = d.px(24);
+    d.send(egui::Event::PointerMoved(from));
+    d.button(from, true);
+    d.move_to(from, from + egui::vec2(dx, 0.0));
+    d.frames(2);
+    // the axis sits on the dragged clip's new first frame, and says which frame that is
+    let axis = d.rect("timeline.dragAxis");
+    let expected_x = clip_rect.min.x + dx;
+    assert!((axis.min.x - expected_x).abs() <= 4.0, "the axis follows the dragged edge: {} vs {expected_x}", axis.min.x);
+    assert!(axis.min.y < clip_rect.min.y, "it is labelled above the tracks, under the ruler");
+    // letting go ends the drag and the axis with it
+    d.button(from + egui::vec2(dx, 0.0), false);
+    d.frames(2);
+    let gone = d.ok("ui.elements", json!({"prefix": "timeline.dragAxis"}));
+    assert_eq!(gone, json!([]), "the axis is gone once the drop lands");
+    assert_eq!(d.start_of(clip), d.tick_of(24), "and the clip did land there");
+}

@@ -334,3 +334,29 @@ fn a_gap_blocked_by_a_sync_locked_clip_greys_out_ripple_delete() {
     assert_eq!(q.video_tracks[0].items[1].start, rate.tick_of(48), "the gap closed");
     assert_eq!(q.video_tracks[1].items[0].start, rate.tick_of(24), "V2, not sync-locked, stays put");
 }
+
+/// A gap is not just picture and sound: the sync-locked caption track moves with it, so a caption
+/// after the gap keeps sitting over the same words.
+#[test]
+fn ripple_deleting_a_gap_takes_the_sync_locked_captions_with_it() {
+    let mut s = Session::default();
+    two_clips(&mut s, [0, 96]);
+    let rate = s.sequence_rate();
+    let f = |n: i64| rate.tick_of(n).0;
+    s.execute("captions.newTrack", json!({"format": "Subtitle"})).unwrap();
+    let cap = s.execute("captions.add", json!({"frame": 110, "durationSeconds": 0.5, "text": "after the gap"})).unwrap()["caption"].as_u64().unwrap();
+    let tr = &s.active_sequence().unwrap().caption_tracks[0];
+    assert!(tr.sync_lock, "a new caption track follows the edit");
+    assert_eq!(tr.captions[0].start, rate.tick_of(110), "the caption sits past the gap");
+
+    s.execute("timeline.selectGap", json!({"track": "V1", "time": f(60)})).unwrap();
+    s.execute("edit.rippleDelete", json!({})).unwrap();
+
+    let q = s.active_sequence().unwrap();
+    q.check().unwrap();
+    assert_eq!(q.video_tracks[0].items[1].start, rate.tick_of(48), "the gap closed");
+    let tr = &q.caption_tracks[0];
+    assert_eq!(tr.captions.len(), 1);
+    assert_eq!(tr.captions[0].id.0, cap);
+    assert_eq!(tr.captions[0].start, rate.tick_of(62), "the caption moved left by the gap");
+}
