@@ -37,25 +37,15 @@ const LAYERS: &[(&str, u8)] = &[
     ("color", 0),
     ("bitstream", 0),
     ("isobmff", 0),
-    ("avi", 0),
     ("matroska", 0),
-    ("mxf", 0),
     ("cfb", 0),
-    ("mpegts", 0),
-    ("mpeg2v", 0),
     ("riff", 0),
-    ("h264", 0),
     ("h264enc", 0),
-    ("hevc", 0),
     ("vp8", 0),
-    ("vp9", 0),
     ("prores", 0),
     ("mjpeg", 0),
     ("dnx", 0),
-    ("apv", 0),
     ("dng", 0),
-    ("av1", 0),
-    ("mp3enc", 0),
     ("frame", 1),
     ("media", 1),
     ("project", 1),
@@ -562,7 +552,9 @@ fn bench() -> Result<(), String> {
 
 /// The workspace root (the parent of `xtask/`).
 fn root() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("xtask lives in the workspace").to_path_buf()
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    // `xtask/` always has a parent; if it somehow did not, fall back to the manifest dir itself.
+    manifest_dir.parent().unwrap_or(manifest_dir).to_path_buf()
 }
 
 fn main() -> ExitCode {

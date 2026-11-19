@@ -56,6 +56,12 @@ layer properties you can keyframe and address with `graphics.set`. Times are mea
 clip's own start and end, so trimming the clip moves the animation with it. The parameters are ordinary layer properties: keyframe them, address them with
 `graphics.set` (`{"text_in": "typewriter"}` or an index), and they round-trip in projects.
 
+With several graphic clips selected, the Properties panel shows the first one, and a layer
+property changed there (Font, Font Size, Fill and the rest) is set on the same layer of every
+selected graphic clip whose layer at that place is the same kind (text or shape), as one undo
+step. The other selected clips on locked tracks keep their values. Character styles of a
+Type-tool selection stay on the clip being edited.
+
 ### Point text and paragraph text
 
 A text layer is one of two types, as in Premiere Pro (behaviour observed in Premiere Pro 26):
@@ -119,7 +125,7 @@ Timecode and Clip Name effects also draw with the text engine.
 | `graphics.newShape` | (agents) | `shape` (rectangle/ellipse/polygon/path), `position` (the shape's centre), `size`, `points`, `clip` (add to this graphic), `seconds` (5), `track`, `time` |
 | `graphics.setTextType` | Text Properties ▸ Text Layer Type | `clip`, `layer`, `type` (`point` / `paragraph`); the text stays where it is |
 | `graphics.setText` | typing on the monitor | `clip`, `layer`, `text`, `merge` (coalesce one typing session into one undo step) |
-| `graphics.set` | Properties panel | `clip`, `layer`, `props` {parameter id or camelCase alias: value; choices by index or name}, `time`, `merge` + `begin` (a drag is one undo step: send `merge: true` on every change and `begin: true` on the first change of each press) |
+| `graphics.set` | Properties panel | `clip` or `clips` (the same props on that layer of each listed graphic clip, as one undo step; an error on any of them changes none), `layer`, `props` {parameter id or camelCase alias: value; choices by index or name}, `time`, `merge` + `begin` (a drag is one undo step: send `merge: true` on every change and `begin: true` on the first change of each press) |
 | `graphics.selectLayer` | layer list / monitor click (Shift-click adds or removes) | `clip`, `layers` |
 | `graphics.moveLayers` | dragging selected layers on the Program monitor | `clip`, `layers` (default: the selected layers), `delta` `[dx, dy]` in graphic pixels — one undo step; pinned layers keep following their targets (moved together with its target, a pinned layer moves once, with it) |
 | `graphics.deleteLayer`, `graphics.arrangeLayer` | layer list | `clip`, `layer`, `to` (front/back/forward/backward/index) |

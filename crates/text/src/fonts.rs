@@ -218,7 +218,18 @@ impl FontSource for DirectorySource {
 }
 
 fn info_from(n: FaceNames, data: FaceData, origin: &'static str) -> FaceInfo {
-    FaceInfo { family: n.family, family_zh: n.family_zh, style: n.style, weight: n.weight, italic: n.italic, index: n.index, data, origin }
+    let family_zh = zh_name(&data);
+    FaceInfo { family: n.family, family_zh, style: n.style, weight: n.weight, italic: n.italic, index: n.index, data, origin }
+}
+
+/// The family's Chinese name; `craft-font-catalog` keeps only the Latin records we asked it for,
+/// so this reads the `name` table again from the font bytes (`crate::name_zh`).
+fn zh_name(data: &FaceData) -> Option<String> {
+    match data {
+        FaceData::Shared(bytes) => crate::name_zh::family_zh(bytes),
+        FaceData::Static(bytes) => crate::name_zh::family_zh(bytes),
+        FaceData::File(path) => std::fs::read(path).ok().and_then(|b| crate::name_zh::family_zh(&b)),
+    }
 }
 
 /// A loaded (or loadable) face.

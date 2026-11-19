@@ -18,6 +18,7 @@
 pub mod fonts;
 pub mod layout;
 pub mod mask;
+mod name_zh;
 pub mod raster;
 pub mod render;
 pub mod sfnt;
