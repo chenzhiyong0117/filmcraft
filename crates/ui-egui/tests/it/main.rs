@@ -7,6 +7,7 @@ mod caption_option_drag_ui;
 mod caption_properties_ui;
 mod caption_razor_ui;
 mod captions_font_ui;
+mod captions_replace_ui;
 mod chrome_ui;
 mod cinema_ui;
 mod clip_audio_ui;

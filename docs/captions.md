@@ -57,6 +57,7 @@ Details of each format and the SCC encoder are in craft-libs' [`crates/captions/
 | `captions.split` | Text panel ✂; Razor tool on a caption (⇧: every caption track) | `caption`, `time` (default: every caption under the playhead) |
 | `captions.merge` | Text panel | `captions` (consecutive, one track) |
 | `captions.setText` | Text panel text field | `caption`, `text`, `speaker` |
+| `captions.replaceText` | Text panel's replace row (visible while searching) | `find`, `replace`, `track`, `field` (`text`/`speaker`/`both`), `case_sensitive` (default true), `only_selected`, `count_only` — one undo step, returns `hits`/`replaced`/`skipped` |
 | `captions.setTimes` | Text panel in/out fields | `caption`, `start…`/`end…` (`Time` ticks, `Frame`, `Seconds`, `Timecode`) |
 | `captions.trim` | drag a caption edge in the timeline | `caption`, `edge` (`in`/`out`), `delta` or `deltaFrames` |
 | `captions.move` | drag a caption in the timeline | `captions`, `delta` or `deltaFrames` |
@@ -69,6 +70,8 @@ Details of each format and the SCC encoder are in craft-libs' [`crates/captions/
 | `captions.deleteTrack` | | `track` |
 | `captions.import` / `captions.export` | File ▸ Export ▸ Captions… | `path`; import: `name`, `language` (default: the file's TTML `xml:lang`, else `en`); export: `format`, `track`, `dropFrame`. TTML and DFXP exports write the track's language as `xml:lang` |
 | `captions.list` | (query) | `track` — tracks, styles and captions with timecodes (a `track` that names no caption track is an error) |
+
+Finding and replacing works on the track the Captions tab shows. Type into the search field and a replace row appears under it: **Replace Selected** rewrites only the selected captions, **Replace All** arms on its first click and replaces on the second, and either is one undo step. Matches keep each caption's timing; locked tracks are skipped and counted as `skipped` in the reply.
 
 Tracks are addressed by id or `"C1"`, `"C2"`… (top first). Edits are limited by neighbouring
 captions and a one-frame minimum. Sync-locked caption tracks follow insert and extract edits on

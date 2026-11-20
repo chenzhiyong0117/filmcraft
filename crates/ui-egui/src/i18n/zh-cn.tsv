@@ -3810,3 +3810,9 @@ font style	Heavy	重体
 	Animation Duration	动画时长
 	Character Stagger	字符错峰
 	Character Scale	字符缩放
+
+	Replace with	替换为
+	Replace Selected	替换选中
+	Replace All	全部替换
+	Confirm replace	确认替换
+	{hits} in {rows} captions	{hits} 处 / {rows} 条字幕

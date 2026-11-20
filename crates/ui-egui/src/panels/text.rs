@@ -177,8 +177,52 @@ fn captions(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let style_rect = Rect::from_min_max(pos2(rect.min.x + 10.0, rect.max.y - style_h), pos2(rect.max.x - 10.0, rect.max.y - 2.0));
     app.ui.timeline.caption_strip_h = style_strip(app, ui, style_rect, track_idx, &mut actions);
 
+    // ---- find and replace: shown while searching, so the list keeps its height otherwise
+    let find = app.ui.caption_search.trim().to_string();
+    let mut list_top = bar.max.y + 8.0;
+    if !find.is_empty() {
+        let row = Rect::from_min_max(pos2(rect.min.x + 8.0, list_top), pos2(rect.max.x - 8.0, list_top + 26.0));
+        let mut rep = ui.new_child(egui::UiBuilder::new().max_rect(row).id_salt("caption-replace"));
+        let (hits, rows) = track.captions.iter().fold((0usize, 0usize), |(hits, rows), c| {
+            let n = filmcraft_project::caption::replace_text(&c.text, &find, "", false).1;
+            (hits + n, rows + usize::from(n > 0))
+        });
+        rep.horizontal(|ui| {
+            let w = (ui.available_width() - 330.0).max(70.0);
+            let resp = crate::widgets::accessible_name(
+                ui.add(egui::TextEdit::singleline(&mut app.ui.caption_replace).hint_text(tl!("Replace with")).desired_width(w)),
+                "Replace with",
+            );
+            app.auto.add("text.captions.replaceWith", resp.rect, "Replace with");
+            let now = ui.input(|i| i.time);
+            let armed = app.ui.caption_replace_armed > now;
+            let picked = ui.add_enabled(hits > 0 && !sel.is_empty(), egui::Button::new(tl!("Replace Selected")));
+            app.auto.add("text.captions.replaceSelected", picked.rect, "Replace Selected");
+            if picked.clicked() {
+                let with = app.ui.caption_replace.clone();
+                actions.push(("captions.replaceText".into(), json!({"find": find, "replace": with, "case_sensitive": false, "only_selected": true})));
+                app.ui.caption_replace_armed = 0.0;
+            }
+            let label = if armed { tl!("Confirm replace") } else { tl!("Replace All") };
+            let all = ui.add_enabled(hits > 0, egui::Button::new(label));
+            app.auto.add("text.captions.replaceAll", all.rect, "Replace All");
+            if all.clicked() {
+                if armed {
+                    let with = app.ui.caption_replace.clone();
+                    actions.push(("captions.replaceText".into(), json!({"find": find, "replace": with, "case_sensitive": false})));
+                    app.ui.caption_replace_armed = 0.0;
+                } else {
+                    app.ui.caption_replace_armed = now + 3.0;
+                }
+            }
+            let count = tlf!("{hits} in {rows} captions", hits = hits, rows = rows);
+            ui.label(egui::RichText::new(count).size(11.0).color(t.text_dim));
+        });
+        list_top = row.max.y + 6.0;
+    }
+
     // ---- segment list
-    let list = Rect::from_min_max(pos2(rect.min.x + 6.0, bar.max.y + 8.0), pos2(rect.max.x - 6.0, style_rect.min.y - 6.0));
+    let list = Rect::from_min_max(pos2(rect.min.x + 6.0, list_top), pos2(rect.max.x - 6.0, style_rect.min.y - 6.0));
     ui.painter().rect_filled(list, 3.0, t.app_bg);
     let q = app.ui.caption_search.to_lowercase();
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(list.shrink(4.0)).id_salt("caption-list"));

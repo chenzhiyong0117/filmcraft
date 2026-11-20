@@ -599,6 +599,12 @@ pub struct UiState {
     /// Text panel: caption search filter.
     #[serde(default)]
     pub caption_search: String,
+    /// The replacement typed beside the caption search; `caption_replace_armed` is the deadline of
+    /// the second click that commits a Replace All (0 = not armed).
+    #[serde(skip)]
+    pub caption_replace: String,
+    #[serde(skip)]
+    pub caption_replace_armed: f64,
     /// Text panel ▸ Transcript: selected words of the sequence transcript (anchor, end; indices as
     /// `transcript.inspect` lists them).
     #[serde(default)]
@@ -1149,6 +1155,8 @@ impl Default for UiState {
             export: Default::default(),
             text_tab: captions_tab(),
             caption_search: String::new(),
+            caption_replace: String::new(),
+            caption_replace_armed: 0.0,
             transcript_sel: None,
             transcript_search: String::new(),
             play_after_render: true,

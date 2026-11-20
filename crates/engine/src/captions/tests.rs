@@ -452,3 +452,51 @@ fn caption_export_warns_about_characters_608_and_708_cannot_carry() {
     assert_eq!(export(&mut s, "srt")["warnings"], json!([]));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn replacing_caption_text_rewrites_every_match_in_one_undo_step() {
+    let dir = std::env::temp_dir().join(format!("fc-cap-replace-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let srt = dir.join("talk.srt");
+    std::fs::write(
+        &srt,
+        "1\r\n00:00:00,500 --> 00:00:02,000\r\nAnthropic 的 Claude\r\n\r\n2\r\n00:00:02,500 --> 00:00:04,000\r\nclaude 又涨了\r\n\r\n3\r\n00:00:04,500 --> 00:00:06,000\r\n无关的一行\r\n",
+    )
+    .unwrap();
+    let mut s = demo();
+    s.execute("file.import", json!({"paths": [srt.to_string_lossy()]})).unwrap();
+    let before = s.project.clone();
+    let undo = s.history.undo.len();
+
+    // case-sensitive: only the exact `claude` in the second caption changes
+    let r = s.execute("captions.replaceText", json!({"find": "claude", "replace": "Claude"})).unwrap();
+    assert_eq!(r["replaced"], 1, "{r}");
+    assert_eq!(r["hits"], 1, "{r}");
+    let caps = &s.active_sequence().unwrap().caption_tracks[0].captions;
+    assert_eq!(caps[1].text, "Claude 又涨了");
+    assert_eq!(caps[0].text, "Anthropic 的 Claude", "case-sensitive leaves `Claude` alone");
+    assert_eq!(s.history.undo.len(), undo + 1, "one undo step");
+
+    // case-insensitive: both spellings, two captions
+    let r = s.execute("captions.replaceText", json!({"find": "claude", "replace": "模型", "case_sensitive": false})).unwrap();
+    assert_eq!((r["replaced"].as_u64(), r["hits"].as_u64()), (Some(2), Some(2)), "{r}");
+    let caps = &s.active_sequence().unwrap().caption_tracks[0].captions;
+    assert_eq!(caps[0].text, "Anthropic 的 模型");
+    assert_eq!(caps[1].text, "模型 又涨了");
+    assert_eq!(caps[2].text, "无关的一行", "a caption without a match is untouched");
+
+    // count_only reports without editing
+    let undo = s.history.undo.len();
+    let r = s.execute("captions.replaceText", json!({"find": "模型", "replace": "x", "count_only": true})).unwrap();
+    assert_eq!((r["replaced"].as_u64(), r["hits"].as_u64()), (Some(0), Some(2)), "{r}");
+    assert_eq!(s.history.undo.len(), undo, "count_only edits nothing");
+
+    // one undo takes both replacements back
+    s.execute("edit.undo", json!({})).unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(*s.project, *before, "undo restores every caption");
+
+    // nothing found is an edit that did nothing: reported as such, not as success
+    assert!(s.execute("captions.replaceText", json!({"find": "没有这一串", "replace": "x"})).is_err());
+    assert!(s.execute("captions.replaceText", json!({"find": "", "replace": "x"})).is_err(), "an empty search is refused");
+}
