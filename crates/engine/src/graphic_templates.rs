@@ -767,6 +767,22 @@ fn char_stroke_width(k: &str, v: &Value) -> Result<f32> {
         .ok_or_else(|| bad("graphics.setCharStyle", format!("`{k}` must be a number from 0 to 1000")))
 }
 
+/// Opacity in percent, the way the Shadow group's own slider reads it.
+fn char_percent(k: &str, v: &Value) -> Result<f32> {
+    v.as_f64()
+        .filter(|n| n.is_finite() && (0.0..=100.0).contains(n))
+        .map(|n| n as f32)
+        .ok_or_else(|| bad("graphics.setCharStyle", format!("`{k}` must be a number from 0 to 100")))
+}
+
+/// Degrees, unclamped so a stored project can keep the angle it was given.
+fn char_angle(k: &str, v: &Value) -> Result<f32> {
+    v.as_f64()
+        .filter(|n| n.is_finite() && n.abs() <= 36_000.0)
+        .map(|n| n as f32)
+        .ok_or_else(|| bad("graphics.setCharStyle", format!("`{k}` must be a number of degrees")))
+}
+
 fn char_stroke_kind(k: &str, v: &Value) -> Result<u32> {
     let kind = match v {
         Value::Number(n) => n.as_u64().filter(|n| *n <= 2).map(|n| n as u32),
@@ -790,7 +806,8 @@ fn char_style_p(v: &Value) -> Result<CharStyle> {
             "stroke2Width" | "stroke2_width" => c.stroke2_width = Some(char_stroke_width(k, x)?),
             "strokeType" | "stroke_type" => c.stroke_type = Some(char_stroke_kind(k, x)?),
             "stroke2Type" | "stroke2_type" => c.stroke2_type = Some(char_stroke_kind(k, x)?),
-            "fill" | "color" | "fillColor" | "fill_color" | "strokeColor" | "stroke_color" | "stroke2Color" | "stroke2_color" => {
+            "fill" | "color" | "fillColor" | "fill_color" | "strokeColor" | "stroke_color" | "stroke2Color" | "stroke2_color" | "shadowColor"
+            | "shadow_color" => {
                 let color = Some(match crate::commands::json_to_param(&ParamValue::Color([0.0; 4]), x) {
                     Some(ParamValue::Color(col)) => col,
                     _ => return Err(bad("graphics.setCharStyle", format!("`{k}`: \"#rrggbb\" or [r,g,b,a]"))),
@@ -798,9 +815,16 @@ fn char_style_p(v: &Value) -> Result<CharStyle> {
                 match k.as_str() {
                     "strokeColor" | "stroke_color" => c.stroke_color = color,
                     "stroke2Color" | "stroke2_color" => c.stroke2_color = color,
+                    "shadowColor" | "shadow_color" => c.shadow_color = color,
                     _ => c.fill = color,
                 }
             }
+            "shadow" => c.shadow = Some(x.as_bool().ok_or_else(|| bad("graphics.setCharStyle", "`shadow` must be a boolean"))?),
+            "shadowOpacity" | "shadow_opacity" => c.shadow_opacity = Some(char_percent(k, x)?),
+            "shadowAngle" | "shadow_angle" => c.shadow_angle = Some(char_angle(k, x)?),
+            "shadowDistance" | "shadow_distance" => c.shadow_distance = Some(char_stroke_width(k, x)?),
+            "shadowSize" | "shadow_size" => c.shadow_size = Some(char_stroke_width(k, x)?),
+            "shadowBlur" | "shadow_blur" => c.shadow_blur = Some(char_stroke_width(k, x)?),
             "bold" | "fauxBold" | "faux_bold" => c.faux_bold = x.as_bool(),
             "italic" | "fauxItalic" | "faux_italic" => c.faux_italic = x.as_bool(),
             "underline" => c.underline = x.as_bool(),

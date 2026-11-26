@@ -70,6 +70,13 @@ fn char_style_key(id: &str) -> Option<&'static str> {
         "tracking" => "tracking",
         "baseline_shift" => "baselineShift",
         "caps" => "caps",
+        "shadow" => "shadow",
+        "shadow_color" => "shadowColor",
+        "shadow_opacity" => "shadowOpacity",
+        "shadow_angle" => "shadowAngle",
+        "shadow_distance" => "shadowDistance",
+        "shadow_size" => "shadowSize",
+        "shadow_blur" => "shadowBlur",
         _ => return None,
     })
 }
@@ -105,6 +112,13 @@ impl Ctx<'_> {
             "tracking" => s.tracking.map(|v| ParamValue::Float(v as f64)),
             "baseline_shift" => s.baseline_shift.map(|v| ParamValue::Float(v as f64)),
             "caps" => s.caps.map(ParamValue::Choice),
+            "shadow" => s.shadow.map(ParamValue::Bool),
+            "shadow_color" => s.shadow_color.map(ParamValue::Color),
+            "shadow_opacity" => s.shadow_opacity.map(|v| ParamValue::Float(v as f64)),
+            "shadow_angle" => s.shadow_angle.map(|v| ParamValue::Float(v as f64)),
+            "shadow_distance" => s.shadow_distance.map(|v| ParamValue::Float(v as f64)),
+            "shadow_size" => s.shadow_size.map(|v| ParamValue::Float(v as f64)),
+            "shadow_blur" => s.shadow_blur.map(|v| ParamValue::Float(v as f64)),
             _ => None,
         };
         own.unwrap_or(layer)
@@ -130,6 +144,7 @@ impl Ctx<'_> {
                 "faux_italic" => c.faux_italic,
                 "underline" => c.underline,
                 "strikethrough" => c.strikethrough,
+                "shadow" => c.shadow,
                 _ => None,
             }
             .unwrap_or(layer)

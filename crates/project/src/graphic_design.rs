@@ -98,6 +98,27 @@ pub struct CharStyle {
     /// 0 normal, 1 all caps, 2 small caps.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub caps: Option<u32>,
+    /// Drop shadow overrides: whether these characters cast one, and its shape. The shadow is
+    /// drawn for the character range alone, so a few highlighted words can sit on their own
+    /// shadow while the rest of the paragraph stays flat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_color: Option<[f32; 4]>,
+    /// Shadow opacity in percent, angle in degrees (135 casts down-right) and distance in layer
+    /// pixels — the same four numbers the layer's Shadow group edits.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_opacity: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_angle: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_distance: Option<f32>,
+    /// How far the shadow spreads out from the characters, in layer pixels.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_size: Option<f32>,
+    /// Shadow softness in layer pixels.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow_blur: Option<f32>,
 }
 
 impl CharStyle {
@@ -126,7 +147,40 @@ impl CharStyle {
             tracking: over.tracking.or(self.tracking),
             baseline_shift: over.baseline_shift.or(self.baseline_shift),
             caps: over.caps.or(self.caps),
+            shadow: over.shadow.or(self.shadow),
+            shadow_color: over.shadow_color.or(self.shadow_color),
+            shadow_opacity: over.shadow_opacity.or(self.shadow_opacity),
+            shadow_angle: over.shadow_angle.or(self.shadow_angle),
+            shadow_distance: over.shadow_distance.or(self.shadow_distance),
+            shadow_size: over.shadow_size.or(self.shadow_size),
+            shadow_blur: over.shadow_blur.or(self.shadow_blur),
         }
+    }
+    /// The drop shadow these characters cast, given the layer's own shadow `base`: `None` when
+    /// they cast none. Characters that turn the shadow on without shaping it inherit `base`.
+    pub fn shadow_of(&self, base: Option<&crate::graphic::Shadow>) -> Option<crate::graphic::Shadow> {
+        if self.shadow != Some(true) {
+            return None;
+        }
+        let default = crate::graphic::Shadow { color: [0.0, 0.0, 0.0, 0.75], offset: (0.0, 4.0), size: 0.0, blur: 4.0 };
+        let b = base.cloned().unwrap_or(default);
+        let mut color = self.shadow_color.unwrap_or(b.color);
+        let pct = self.shadow_opacity.filter(|v| v.is_finite()).map(|v| (v / 100.0).clamp(0.0, 1.0));
+        if let Some(p) = pct {
+            color[3] *= p;
+        }
+        let extent = |v: Option<f32>, d: f32| v.filter(|x| x.is_finite()).map_or(d, |x| x.clamp(0.0, 1000.0));
+        // Premiere: 135° casts the shadow down and to the right.
+        let angle = self.shadow_angle.filter(|v| v.is_finite());
+        let distance = extent(self.shadow_distance, if angle.is_some() { 0.0 } else { (b.offset.0 * b.offset.0 + b.offset.1 * b.offset.1).sqrt() });
+        let offset = match angle {
+            Some(a) => {
+                let r = (a - 90.0).to_radians();
+                (r.cos() * distance, r.sin() * distance)
+            }
+            None => b.offset,
+        };
+        Some(crate::graphic::Shadow { color, offset, size: extent(self.shadow_size, b.size), blur: extent(self.shadow_blur, b.blur) })
     }
 }
 

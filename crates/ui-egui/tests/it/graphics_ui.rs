@@ -920,3 +920,44 @@ fn a_text_property_change_applies_to_every_selected_text_clip() {
     }
     assert_ne!(text_param(&mut d, clips[2], "font"), Some(filmcraft_project::ParamValue::Text(fam.clone())), "the locked clip keeps its family");
 }
+
+/// A Type-tool selection carries its own drop shadow: the toggled characters cast one while the
+/// rest of the paragraph stays flat.
+#[test]
+fn the_shadow_toggle_styles_the_selected_characters() {
+    let mut d = Driver::demo();
+    d.ok("ui.set", json!({"workspace":"Captions and Graphics","tool":"Type"}));
+    d.exec("playhead.set", json!({"seconds":2}));
+    d.frames(3);
+    let p = d.rect("program.picture");
+    d.ok("ui.click", json!({"x":p[0]+p[2]*0.2,"y":p[1]+p[3]*0.35}));
+    d.ok("ui.type", json!({"text":"Night Drive"}));
+    for _ in 0..5 {
+        d.ok("ui.key", json!({"key":"Shift+ArrowLeft"}));
+    }
+    d.frames(3);
+    let styles = |d: &mut Driver| d.exec("graphics.list", json!({}))["layers"][0]["styles"].clone();
+    // The Shadow group sits below the fold: scroll it into view, probing only (`d.rect` panics when
+    // the element is clipped out of the panel).
+    for _ in 0..10 {
+        let els = d.ok("ui.elements", json!({"prefix":"graphics.prop"}));
+        let r = els.as_array().and_then(|a| a.iter().find(|e| e["id"] == "graphics.prop.shadow")).map(|e| e["rect"].clone());
+        let Some(r) = r else { break };
+        let y = r[1].as_f64().unwrap_or(0.0) + r[3].as_f64().unwrap_or(0.0);
+        if y < 900.0 {
+            break;
+        }
+        // The panel scrolls on a pointer over it; scrolling by a row id only moves rows already
+        // on screen, so drive it by coordinates instead.
+        d.ok("ui.scroll", json!({"x": 1400.0, "y": 800.0, "dy": -240.0}));
+        d.frames(2);
+    }
+    d.ok("ui.click", json!({"id":"graphics.prop.shadow"}));
+    d.frames(3);
+    let st = styles(&mut d);
+    assert_eq!((st[0]["start"].clone(), st[0]["end"].clone()), (json!(6), json!(11)), "the selection only: {st}");
+    assert_eq!(st[0]["shadow"], json!(true), "shadow on the selected characters: {st}");
+    d.ok("ui.click", json!({"id":"graphics.prop.shadow"}));
+    d.frames(3);
+    assert_eq!(styles(&mut d)[0]["shadow"], json!(false), "second click takes it off");
+}

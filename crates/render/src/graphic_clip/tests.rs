@@ -542,3 +542,53 @@ fn a_typewriter_reveals_its_characters_in_reading_order() {
     assert!(part[2] < whole[2], "fewer characters are up: {part:?} vs {whole:?}");
     assert_eq!(part[0], whole[0], "the first character is up already");
 }
+
+#[test]
+fn a_character_range_casts_its_own_shadow() {
+    use filmcraft_project::graphic_design::{CharStyle, LayerExtra, StyleRun};
+    // "HH" with a shadow only on the second letter: turning the range shadow off changes only the
+    // second letter's side of the image.
+    let mut e = new_text_layer("HH", Vec2::new(30.0, 110.0), 70.0);
+    set(&mut e, "tracking", ParamValue::Float(400.0));
+    set(&mut e, "fill_color", ParamValue::Color([1.0, 1.0, 1.0, 1.0]));
+    let shadowed = CharStyle {
+        shadow: Some(true),
+        shadow_color: Some([1.0, 0.0, 0.0, 1.0]),
+        shadow_opacity: Some(100.0),
+        shadow_angle: Some(90.0),
+        shadow_distance: Some(18.0),
+        shadow_size: Some(0.0),
+        shadow_blur: Some(0.0),
+        ..Default::default()
+    };
+    e.layer = Some(Box::new(LayerExtra { runs: vec![StyleRun { start: 1, end: 2, style: shadowed.clone() }], ..Default::default() }));
+    let mut with = Image::new(400, 200);
+    render_graphic_layers(&[e.clone()], Tick::ZERO, (400, 200), &Affine::IDENTITY, &mut with);
+    let mut without_layer = e.clone();
+    without_layer.layer = Some(Box::new(LayerExtra {
+        runs: vec![StyleRun { start: 1, end: 2, style: CharStyle { shadow: Some(false), ..shadowed.clone() } }],
+        ..Default::default()
+    }));
+    let mut without = Image::new(400, 200);
+    render_graphic_layers(&[without_layer], Tick::ZERO, (400, 200), &Affine::IDENTITY, &mut without);
+    // Every pixel the shadow changed must sit at or right of the second letter's left edge.
+    let layout = text_layout(match &eval_layer(&e, Tick::ZERO, (400, 200)).unwrap().content {
+        LayerContent::Text(t) => t,
+        _ => unreachable!(),
+    });
+    let second = 30.0 + layout.caret(1).0;
+    let (mut changed, mut left_of) = (0, 0);
+    for y in 0..200 {
+        for x in 0..400 {
+            let (a, b) = (with.get(x, y), without.get(x, y));
+            if (a[0] - b[0]).abs() > 0.05 || (a[3] - b[3]).abs() > 0.05 {
+                changed += 1;
+                if (x as f32) < second - 1.0 {
+                    left_of += 1;
+                }
+            }
+        }
+    }
+    assert!(changed > 100, "the shadow adds ink: {changed}");
+    assert_eq!(left_of, 0, "{left_of} changed pixels left of the second letter (x {second})");
+}

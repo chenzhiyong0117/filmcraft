@@ -12,7 +12,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use filmcraft_geom::{Affine, Vec2};
-use filmcraft_project::graphic::{LayerContent, LayerSpec, LinearGradient, ShapeProps, Stroke, StrokeStyle, TextAnim, TextProps, eval_layer};
+use filmcraft_project::graphic::{LayerContent, LayerSpec, LinearGradient, Shadow, ShapeProps, Stroke, StrokeStyle, TextAnim, TextProps, eval_layer};
 use filmcraft_project::graphic_design::{GraphicMeta, PinNode, remap_time, resolve_pins, roll_offset};
 use filmcraft_project::{EffectInstance, TrackItem};
 use filmcraft_text::raster::{Xform, apply, fill_into, xform_scale};
@@ -507,7 +507,28 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
         })
         .fold(0.0f32, f32::max);
     let overhang = text.as_ref().map_or(0.0, |l| l.glyphs.iter().map(|g| g.size).fold(0.0f32, f32::max) * 0.35);
+    // Per-character-range shadows: a few words can cast their own while the paragraph stays flat.
+    // They share the layer's offset transform, so their reach feeds the bounding box below.
+    let run_shadows: Vec<Option<Shadow>> = match &spec.content {
+        LayerContent::Text(t) => t.runs.iter().map(|(_, s)| s.shadow_of(ap.shadow.as_ref())).collect(),
+        _ => Vec::new(),
+    };
+    let run_shadow_dev = |sh: &Shadow| (m[0] * sh.offset.0 + m[2] * sh.offset.1, m[1] * sh.offset.0 + m[3] * sh.offset.1);
+    let run_shadow_reach = run_shadows
+        .iter()
+        .flatten()
+        .map(|sh| {
+            let dev = run_shadow_dev(sh);
+            ((sh.size + sh.blur) * s + 2.0 + dev.0.abs().max(dev.1.abs()), dev)
+        })
+        .fold((0.0f32, (0.0f32, 0.0f32)), |acc, x| (acc.0.max(x.0), acc.1));
+
     let mut bb = bbox_of(m, lb, overhang + stroke_out + 2.0 / s);
+    if run_shadow_reach.0 > 0.0 {
+        let grow = run_shadow_reach.0;
+        let dev = run_shadow_reach.1;
+        bb = union(bb, [bb[0] + dev.0 - grow, bb[1] + dev.1 - grow, bb[2] + dev.0 + grow, bb[3] + dev.1 + grow]);
+    }
     if let Some((_, pad, _)) = ap.background {
         bb = union(bb, bbox_of(m, lb, pad + 1.0 / s));
     }
@@ -519,7 +540,7 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
         bb = union(bb, [bb[0] + shadow_dev.0 - grow, bb[1] + shadow_dev.1 - grow, bb[2] + shadow_dev.0 + grow, bb[3] + shadow_dev.1 + grow]);
     }
     // clip to the canvas, keeping enough margin for blur to read content just outside it
-    let margin = ap.shadow.as_ref().map_or(2.0, |sh| (sh.blur + sh.size) * s + shadow_dev.0.abs().max(shadow_dev.1.abs()) + 2.0);
+    let margin = ap.shadow.as_ref().map_or(2.0, |sh| (sh.blur + sh.size) * s + shadow_dev.0.abs().max(shadow_dev.1.abs()) + 2.0).max(run_shadow_reach.0);
     let x0 = bb[0].floor().max(-margin) as i32;
     let y0 = bb[1].floor().max(-margin) as i32;
     let x1 = bb[2].ceil().min(cw as f32 + margin) as i32;
@@ -564,6 +585,26 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
         let u = mask::blur(&u, sh.blur * s / 3.0);
         over_mask(&mut px, &u, premul_linear(sh.color));
     }
+    // A range's own shadow: only its glyphs, shaped by the range's own offset / spread / blur, so
+    // two words can sit on a shadow the rest of the paragraph does not have.
+    if let Some(l) = &text {
+        for (i, sh) in run_shadows.iter().enumerate() {
+            let Some(sh) = sh else { continue };
+            let Some(run) = u16::try_from(i + 1).ok() else { continue };
+            let mut u = Mask::new(w, h);
+            draw_text(spec.anim, l, m, &mut u, (x0, y0), Some(run));
+            if u.a.iter().all(|v| *v <= 0.0) {
+                continue;
+            }
+            if sh.size > 0.0 {
+                u = mask::stroke(&u, sh.size * s, StrokeKind::Outer);
+            }
+            let dev = run_shadow_dev(sh);
+            let u = mask::offset(&u, dev.0.round() as i32, dev.1.round() as i32);
+            let u = mask::blur(&u, sh.blur * s / 3.0);
+            over_mask(&mut px, &u, premul_linear(sh.color));
+        }
+    }
     if let Some((bm, c)) = &bg {
         over_mask(&mut px, bm, premul_linear(*c));
     }
@@ -575,6 +616,7 @@ pub fn raster_layer(spec: &LayerSpec, m: &Xform, cw: usize, ch: usize) -> Option
         LayerContent::Text(t) => t.runs.iter().map(|(_, s)| s.fill).collect(),
         _ => Vec::new(),
     };
+
     if let Some(grad) = &ap.gradient
         && let Some(inv) = invert_xform(m)
     {

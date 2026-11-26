@@ -42,7 +42,10 @@ be overridden independently. Controls show the first selected character's overri
 the corresponding layer value where none is set. `graphics.setCharStyle` accepts `stroke`,
 `strokeColor`, `strokeWidth` (0..1000 px), `strokeType` (outer/center/inner or 0/1/2) and the same
 properties prefixed `stroke2`; snake_case names are also accepted. Colours are hex strings or
-`[r,g,b,a]`. Overrides persist in projects and follow text edits; `clear:true` removes them with
+`[r,g,b,a]`. The Shadow rows work the same way: `shadow`, `shadowColor`, `shadowOpacity` (0..100),
+`shadowAngle` (degrees, 135 casts down-right), `shadowDistance`, `shadowSize` and `shadowBlur` can
+each be set on the selected characters, so a few words in a paragraph can cast their own shadow
+while the rest stays flat. Overrides persist in projects and follow text edits; `clear:true` removes them with
 the other character styles. Without a character selection, the controls edit layer values.
 
 ### Text animation
@@ -189,11 +192,13 @@ selection only (`graphics.setCharStyle`). Styles are stored on the layer as runs
 (`EffectInstance::layer.runs`, character offsets, sorted and non-overlapping) and follow the text
 when it is edited (typed characters take the style of the character before them). The text engine
 lays the runs out together (`filmcraft_text::layout_rich`): a run can change the font and size,
-lines grow to fit the largest run, and each run can have its own fill colour.
+lines grow to fit the largest run, each run can have its own fill colour and strokes, and a run
+that turns the shadow on casts its own shadow (`CharStyle::shadow_of`) under the rest of the
+paragraph rather than sharing the layer's.
 
 | Command | Params |
 |---|---|
-| `graphics.setCharStyle` | `clip`, `layer`, `start`, `end` (characters; default the whole text), `style` {`font`, `fontStyle`, `size`, `color`, `bold`, `italic`, `underline`, `strikethrough`, `tracking`, `baselineShift`, `caps`}, `clear` (remove styles from the range) |
+| `graphics.setCharStyle` | `clip`, `layer`, `start`, `end` (characters; default the whole text), `style` {`font`, `fontStyle`, `size`, `color`, `bold`, `italic`, `underline`, `strikethrough`, `tracking`, `baselineShift`, `caps`, `stroke`…, `stroke2`…, `shadow`, `shadowColor`, `shadowOpacity`, `shadowAngle`, `shadowDistance`, `shadowSize`, `shadowBlur`}, `clear` (remove styles from the range) |
 
 ## Responsive design
 

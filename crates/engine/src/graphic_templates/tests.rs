@@ -411,6 +411,37 @@ fn character_styles_follow_edits() {
 }
 
 #[test]
+fn a_character_range_can_cast_its_own_shadow() {
+    let mut s = demo("gt-char-shadow");
+    let c = clip_of(&s.execute("graphics.newText", json!({"text": "Night Drive"})).unwrap());
+    s.execute(
+        "graphics.setCharStyle",
+        json!({"clip": c.0, "start": 6, "end": 11, "style": {"shadow": true, "shadowColor": "#ff0000", "shadowOpacity": 60, "shadowAngle": 45, "shadowDistance": 12, "shadowBlur": 3}}),
+    )
+    .unwrap();
+    let st = s.execute("graphics.list", json!({"clip": c.0})).unwrap()["layers"][0]["styles"].clone();
+    assert_eq!(
+        st,
+        json!([{"start": 6, "end": 11, "shadow": true, "shadowColor": [1.0, 0.0, 0.0, 1.0], "shadowOpacity": 60.0, "shadowAngle": 45.0, "shadowDistance": 12.0, "shadowBlur": 3.0}])
+    );
+    // The range's shadow only covers the styled characters.
+    let it = item(&s, c);
+    let sp = &item_layer_specs(&it, it.source_in, canvas(&s))[0].1;
+    let LayerContent::Text(t) = &sp.content else { panic!() };
+    let shadows: Vec<bool> = t.runs.iter().map(|(_, st)| st.shadow_of(None).is_some()).collect();
+    assert_eq!(shadows, vec![true]);
+    for bad in [json!({"shadow": 1}), json!({"shadowOpacity": 200}), json!({"shadowAngle": "left"}), json!({"shadowDistance": -4})] {
+        let mut style = bad.as_object().unwrap().clone();
+        let before = item(&s, c);
+        assert!(s.execute("graphics.setCharStyle", json!({"clip": c.0, "style": style})).is_err(), "{bad}");
+        assert_eq!(item(&s, c), before);
+        style.clear();
+    }
+    s.execute("graphics.setCharStyle", json!({"clip": c.0, "clear": true})).unwrap();
+    assert_eq!(s.execute("graphics.list", json!({"clip": c.0})).unwrap()["layers"][0]["styles"], json!([]));
+}
+
+#[test]
 fn strikethrough_per_character_and_per_layer() {
     let mut s = demo("gt-strike");
     let c = clip_of(&s.execute("graphics.newText", json!({"text": "old new"})).unwrap());
