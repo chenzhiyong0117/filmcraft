@@ -202,3 +202,27 @@ fn a_drag_shows_the_magnet_axis_on_the_frame_it_will_land_on() {
     assert_eq!(gone, json!([]), "the axis is gone once the drop lands");
     assert_eq!(d.start_of(clip), d.tick_of(24), "and the clip did land there");
 }
+
+/// Dragging a caption over another one on the same track covers it (the covered caption is cut
+/// back or removed) instead of stopping at its edge and refusing to move.
+#[test]
+fn dragging_a_caption_over_another_one_overwrites_it() {
+    let mut d = Driver::demo();
+    let (_clip, first) = d.setup();
+    let d12 = d.tick_of(12) as f64 / filmcraft_time::TICKS_PER_SECOND as f64;
+    let count = |d: &mut Driver| d.exec("captions.list", json!({}))["tracks"][0]["captions"].as_array().map_or(0, |a| a.len());
+    d.exec("captions.add", json!({"frame": 20, "durationSeconds": d12, "text": "Second"}));
+    assert_eq!(count(&mut d), 2);
+    let r = d.rect(&format!("timeline.caption.{}", first.0));
+    let from = r.center();
+    let dx = d.px(20);
+    d.send(egui::Event::PointerMoved(from));
+    d.button(from, true);
+    d.move_to(from, from + egui::vec2(dx, 0.0));
+    d.button(from + egui::vec2(dx, 0.0), false);
+    d.frames(2);
+    assert_eq!(d.caption_start(first), d.tick_of(20), "the dragged caption followed the pointer");
+    assert_eq!(count(&mut d), 1, "the caption it landed on was covered");
+    d.exec("edit.undo", json!({}));
+    assert_eq!(count(&mut d), 2, "one undo brings the covered caption back");
+}

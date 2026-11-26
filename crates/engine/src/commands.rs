@@ -699,12 +699,14 @@ fn move_clips(s: &mut Session, p: &Value) -> Result<Value> {
         s.edit_sequence(if ins { "Move (Insert)" } else { "Move" }, |q, ctx, _| {
             let destinations = prepare(q, ctx)?;
             edit::move_items(q, &destinations, ins, ctx)?;
-            // all or nothing: captions that cannot go as far as the clips would drift off their dialogue.
-            // The ids are checked (they exist, are not locked) even when the clips do not change time.
+            // all or nothing: the captions travel exactly as far as the clips. They overwrite the
+            // ones they land on (a drag moves a mixed selection, and a subtitle crossing another
+            // must not stop the pictures from moving); the ids are checked (they exist, are not
+            // locked) even when the clips do not change time.
             if !captions.is_empty() {
-                match edit::captions::move_captions(q, &captions, caption_shift) {
+                match edit::captions::move_captions_overwrite(q, &captions, caption_shift, ctx) {
                     Ok(applied) if applied == caption_shift => {}
-                    Ok(_) => return Err(bad(CMD, "the captions cannot move as far as the clips (they would overlap other captions)")),
+                    Ok(_) => return Err(bad(CMD, "the captions cannot move as far as the clips")),
                     Err(edit::EditError::Nothing) if caption_shift == Tick::ZERO => {}
                     Err(e) => return Err(e.into()),
                 }

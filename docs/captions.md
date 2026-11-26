@@ -60,7 +60,7 @@ Details of each format and the SCC encoder are in craft-libs' [`crates/captions/
 | `captions.replaceText` | Text panel's replace row (visible while searching) | `find`, `replace`, `track`, `field` (`text`/`speaker`/`both`), `case_sensitive` (default true), `only_selected`, `count_only` — one undo step, returns `hits`/`replaced`/`skipped` |
 | `captions.setTimes` | Text panel in/out fields | `caption`, `start…`/`end…` (`Time` ticks, `Frame`, `Seconds`, `Timecode`) |
 | `captions.trim` | drag a caption edge in the timeline | `caption`, `edge` (`in`/`out`), `delta` or `deltaFrames` |
-| `captions.move` | drag a caption in the timeline | `captions`, `delta` or `deltaFrames` |
+| `captions.move` | drag a caption in the timeline | `captions`, `delta` or `deltaFrames`, `overwrite` (a drag passes it: the captions it lands on are cut back or removed instead of stopping the move at their edge) |
 | `captions.duplicate` | ⌥-drag a caption in the timeline | `captions`, `delta` or `deltaFrames` — copies on the same tracks, overwriting what is there |
 | `captions.delete` | Edit ▸ Clear / Ripple Delete with captions selected | `captions`, `ripple` |
 | `edit.copy` / `edit.cut` / `edit.paste` / `edit.pasteInsert` | ⌘C / ⌘X / ⌘V / ⇧⌘V with only captions selected | captions paste at the playhead on the tracks they came from, overwriting (Paste Insert pushes later captions on); Paste places whichever of clips or captions was copied last |

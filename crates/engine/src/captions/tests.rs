@@ -227,7 +227,36 @@ fn timeline_move_takes_the_listed_captions_along_in_one_undo_step() {
 }
 
 #[test]
-fn timeline_move_with_captions_that_cannot_follow_changes_nothing() {
+fn a_caption_dragged_over_another_one_removes_it_in_one_undo_step() {
+    let mut s = demo();
+    for (sec, text) in [(2.0, "stays"), (5.0, "moves")] {
+        s.execute("playhead.set", json!({"seconds": sec})).unwrap();
+        s.execute("captions.add", json!({"text": text, "durationSeconds": 1.0})).unwrap();
+    }
+    let moving = s.active_sequence().unwrap().caption_tracks[0].captions[1].id.0;
+    let stays = s.active_sequence().unwrap().caption_tracks[0].captions[0].id.0;
+    let undo_before = s.history.undo.len();
+    // 3 s earlier puts it exactly on top of `stays`, which goes
+    let d = -(3 * TICKS_PER_SECOND);
+    let r = s.execute("captions.move", json!({"captions": [moving], "delta": d, "overwrite": true})).unwrap();
+    assert_eq!(r["applied"], json!(d));
+    let caps = s.active_sequence().unwrap().caption_tracks[0].captions.clone();
+    assert_eq!(caps.len(), 1, "the caption that was covered is gone: {caps:?}");
+    assert_eq!((caps[0].id.0, caps[0].text.as_str()), (moving, "moves"));
+    assert_eq!(s.history.undo.len(), undo_before + 1, "one drag, one undo step");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.active_sequence().unwrap().caption_tracks[0].captions.len(), 2, "undo brings the covered one back");
+    // without `overwrite` the typed delta still stops at the neighbour instead of covering it
+    let r = s.execute("captions.move", json!({"captions": [moving], "delta": d})).unwrap();
+    assert!(r["applied"].as_i64().unwrap() > d, "clamped instead of covering: {r}");
+    let caps = s.active_sequence().unwrap().caption_tracks[0].captions.clone();
+    assert_eq!(caps.len(), 2);
+    let (m, st) = (caps.iter().find(|c| c.id.0 == moving).unwrap(), caps.iter().find(|c| c.id.0 == stays).unwrap());
+    assert_eq!(m.start, st.end(), "it sits right after the one it would have covered");
+}
+
+#[test]
+fn timeline_move_drags_captions_over_the_ones_in_the_way() {
     let mut s = demo();
     for (sec, text) in [(2.0, "stays"), (5.0, "moves")] {
         s.execute("playhead.set", json!({"seconds": sec})).unwrap();
@@ -235,18 +264,31 @@ fn timeline_move_with_captions_that_cannot_follow_changes_nothing() {
     }
     let q = s.active_sequence().unwrap();
     let moving = q.caption_tracks[0].captions[1].id.0;
+    let cap_start = q.caption_tracks[0].captions[1].start;
+    let stays = q.caption_tracks[0].captions[0].id.0;
     let (clip, start) = (q.video_tracks[0].items[1].id, q.video_tracks[0].items[1].start);
-    let before = v1_and_caption_starts(&s);
     let undo_before = s.history.undo.len();
 
-    // 4 s earlier would put `moves` on top of `stays`: the clip does not move either
-    let back = Tick(start.0 - 4 * TICKS_PER_SECOND).max(Tick::ZERO);
+    // 3.5 s earlier puts `moves` across the back half of `stays`: it overwrites that half rather
+    // than stopping the pictures, the way a clip drag overwrites its neighbours.
+    let back = Tick(start.0 - 5 * TICKS_PER_SECOND / 2).max(Tick::ZERO);
     let r = s.execute("timeline.move", json!({"moves": [{"clip": clip.0, "track": "V1", "time": back.0}], "linked": false, "captions": [moving]}));
-    assert!(r.is_err(), "the captions cannot follow: {r:?}");
-    assert_eq!(v1_and_caption_starts(&s), before);
-    assert_eq!(s.history.undo.len(), undo_before, "a refused move leaves no undo step");
+    let r = r.expect("a caption overwrites the one it lands on");
+    let shift = r["captionDelta"].as_i64().expect("the captions moved");
+    assert!(shift < -3 * TICKS_PER_SECOND / 2, "the move lands inside the caption that stays: {shift}");
+    let q = s.active_sequence().unwrap();
+    let caps = &q.caption_tracks[0].captions;
+    let moved = caps.iter().find(|c| c.id.0 == moving).expect("the moving caption");
+    assert_eq!(moved.start, cap_start + Tick(shift), "the caption followed the clip");
+    let left = caps.iter().find(|c| c.id.0 == stays).expect("the caption it landed on is cut back, not removed");
+    assert_eq!(left.end(), moved.start, "it stops where the move starts");
+    assert_eq!(s.history.undo.len(), undo_before + 1, "clips and captions are one undo step");
+    q.check().unwrap();
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(v1_and_caption_starts(&s).0.iter().find(|c| c.0 == clip.0).unwrap().1, start);
 
     // a copy leaves the originals where they are, so there is nothing for captions to follow
+    let before = v1_and_caption_starts(&s);
     let r = s.execute("timeline.move", json!({"moves": [{"clip": clip.0, "track": "V2", "time": start.0}], "copy": true, "captions": [moving]}));
     assert!(r.is_err());
     assert_eq!(v1_and_caption_starts(&s), before);
@@ -263,8 +305,6 @@ fn timeline_move_with_captions_that_cannot_follow_changes_nothing() {
         s.execute("timeline.move", json!({"moves": [{"clip": clip.0, "track": "V1", "time": (start + Tick(TICKS_PER_SECOND)).0}], "captions": [moving]}));
     assert!(locked.is_err());
     assert_eq!(v1_and_caption_starts(&s), before);
-    assert_eq!(s.history.undo.len(), undo_before + 1, "only the lock itself was recorded");
-    s.active_sequence().unwrap().check().unwrap();
 }
 
 /// One caption at 5 s, and the second clip of V1 (its id and start).

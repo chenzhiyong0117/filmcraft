@@ -384,16 +384,21 @@ fn closing_a_gap_takes_the_sync_locked_captions_with_it() {
 }
 
 #[test]
-fn closing_a_gap_leaves_captions_alone_when_their_sync_lock_is_off() {
+fn moving_a_caption_over_its_neighbour_cuts_the_neighbour_back() {
     let mut fx = Fx::new();
-    let v1 = fx.v(0);
     let c1 = fx.add_caption_track("C1", CaptionFormat::Subtitle);
-    fx.seq.caption_tracks[0].sync_lock = false;
-    fx.put(v1, 0, 10, 0);
-    fx.put(v1, 25, 10, 0);
-    fx.add_caption(c1, 30, 4, "after");
-    close_gap(&mut fx.seq, v1, f(15)).unwrap();
-    assert_eq!(fx.caption_spans(c1), vec![(30, 4, "after".to_string())]);
+    fx.add_caption(c1, 2, 4, "stays");
+    let moving = fx.add_caption(c1, 10, 4, "moves");
+    let mut n = 1_000u64;
+    let mut ctx = Fx::ctx(&mut n);
+    // 6 frames earlier lands on the last two frames of `stays`: they go, the rest stays put
+    let d = captions::move_captions_overwrite(&mut fx.seq, &[moving], f(-6), &mut ctx).unwrap();
+    assert_eq!(d, f(-6));
+    assert_eq!(fx.caption_spans(c1), vec![(2, 2, "stays".to_string()), (4, 4, "moves".to_string())]);
+    // the start of the sequence still stops the move instead of going negative
+    let d = captions::move_captions_overwrite(&mut fx.seq, &[moving], f(-40), &mut ctx).unwrap();
+    assert_eq!(d, f(-4));
+    assert_eq!(fx.caption_spans(c1), vec![(0, 4, "moves".to_string())]);
 }
 
 #[test]

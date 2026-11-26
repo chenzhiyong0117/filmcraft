@@ -672,10 +672,17 @@ pub fn commands() -> Vec<CommandSpec> {
                 }
             },
         ),
-        spec("captions.move", "Move Captions", &[], None, r#"{"captions":[id]?,"delta":ticks|"deltaFrames":i64}"#, has_captions, |s, p| {
+        spec("captions.move", "Move Captions", &[], None, r#"{"captions":[id]?,"delta":ticks|"deltaFrames":i64,"overwrite":bool}"#, has_captions, |s, p| {
             let ids = caption_ids(s, p);
             let d = delta_p(s, p).ok_or_else(|| bad("captions.move", "need `delta` or `deltaFrames`"))?;
-            let applied = s.edit_sequence("Move Captions", |q, _, _| Ok(edit::captions::move_captions(q, &ids, d)?))?;
+            // A drag overwrites what it lands on (the Timeline passes `overwrite`): captions in
+            // the way are cut back or removed, as moving a clip over another one does. Without
+            // it the move stops at the first neighbour, which is what a typed delta expects.
+            let applied = if bool_p(p, "overwrite").unwrap_or(false) {
+                s.edit_sequence("Overwrite Move Captions", |q, ctx, _| Ok(edit::captions::move_captions_overwrite(q, &ids, d, ctx)?))?
+            } else {
+                s.edit_sequence("Move Captions", |q, _, _| Ok(edit::captions::move_captions(q, &ids, d)?))?
+            };
             Ok(json!({"applied": applied.0}))
         }),
         spec("captions.duplicate", "Duplicate Captions", &[], None, r#"{"captions":[id]?,"delta":ticks|"deltaFrames":i64}"#, has_captions, |s, p| {

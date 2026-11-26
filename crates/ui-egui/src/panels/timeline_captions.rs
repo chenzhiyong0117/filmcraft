@@ -390,7 +390,9 @@ fn interact_block(
                             .filter_map(|c| seq.find_item(*c).map(|(tid, it)| json!({"clip": c.0, "track": tid.0, "time": it.start.0 + d})))
                             .collect();
                         if moves.is_empty() {
-                            actions.push(("captions.move".into(), json!({"captions": sel, "delta": d})));
+                            // Dragging captions over ones that stay overwrites them, the way a clip
+                            // drag does; only the start of the sequence stops the move.
+                            actions.push(("captions.move".into(), json!({"captions": sel, "delta": d, "overwrite": true})));
                         } else {
                             let caps: Vec<u64> = app
                                 .session

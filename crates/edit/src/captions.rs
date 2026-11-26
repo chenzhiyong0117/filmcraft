@@ -272,6 +272,51 @@ pub fn move_captions(seq: &mut Sequence, ids: &[ClipId], delta: Tick) -> Result<
     Ok(d)
 }
 
+/// Move `captions` by `delta`, overwriting whatever they land on: a caption they cover is cut
+/// back, split or removed like a Paste would, instead of stopping the move at its neighbour.
+/// Everything stays on its own track and keeps its id; only the far end (`0`) stops the move.
+pub fn move_captions_overwrite(seq: &mut Sequence, ids: &[ClipId], delta: Tick, ctx: &mut EditCtx) -> Result<Tick> {
+    let min = ctx.min_duration;
+    let mut moving: Vec<(TrackId, Vec<Caption>)> = Vec::new();
+    let mut min_start = Tick::MAX;
+    for id in ids {
+        let tid = owner(seq, *id)?;
+        let tr = seq.caption_track(tid).ok_or(EditError::NoTrack(tid))?;
+        if tr.locked {
+            return Err(EditError::Locked);
+        }
+        let c = tr.caption(*id).ok_or(EditError::NoItem(*id))?;
+        min_start = min_start.min(c.start);
+        match moving.iter_mut().find(|(t, _)| *t == tid) {
+            Some((_, list)) => list.push(c.clone()),
+            None => moving.push((tid, vec![c.clone()])),
+        }
+    }
+    let d = delta.max(-min_start);
+    if d == Tick::ZERO {
+        return Err(EditError::Nothing);
+    }
+    for (tid, list) in moving {
+        let Some(tr) = seq.caption_track_mut(tid) else { continue };
+        for c in &list {
+            tr.captions.retain(|x| x.id != c.id);
+        }
+        for mut c in list {
+            c.start += d;
+            if c.start < Tick::ZERO {
+                return Err(EditError::Other("captions cannot start before the sequence".into()));
+            }
+            if c.duration < min {
+                continue;
+            }
+            clear_range(tr, c.start, c.end(), min, ctx);
+            tr.captions.push(c);
+        }
+        tr.sort();
+    }
+    Ok(d)
+}
+
 /// Place copies of `captions` on `track`, overwriting what lies under them (captions there are cut
 /// back, split or removed), as Paste and Option-drag do. The copies keep their text, speaker and
 /// settings at their own `start`/`duration`, and get new ids (returned in time order).

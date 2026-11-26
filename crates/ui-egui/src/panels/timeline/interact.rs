@@ -637,10 +637,10 @@ fn track_select_drag_captions(app: &FilmcraftApp, clips: &[ClipId], copying: boo
     if copying || inserting || app.session.state.caption_selection.is_empty() {
         return Vec::new();
     }
-    let track_select = matches!(app.ui.tool, Tool::TrackSelectForward | Tool::TrackSelectBackward);
-    if !track_select && !clips.iter().all(|c| app.session.state.selection.contains(c)) {
-        return Vec::new();
-    }
+    // The captions come along whenever clips move: a marquee that caught both, or a Track Select
+    // drag, should not leave the subtitles behind because the pointer happened to grab one clip of
+    // a larger selection (#582).
+    let _ = clips;
     app.session.state.caption_selection.iter().map(|c| c.0).collect()
 }
 
