@@ -3816,3 +3816,9 @@ font style	Heavy	重体
 	Replace All	全部替换
 	Confirm replace	确认替换
 	{hits} in {rows} captions	{hits} 处 / {rows} 条字幕
+
+	Add to the Timeline?	添加到时间线？
+	Import Only	仅导入
+	Add to Timeline	添加到时间线
+	Do not ask again	不再询问
+	{n} item(s) were imported. Adding them where you dropped them overwrites the clips under the pointer.	已导入 {n} 个素材。按落点添加到时间线会覆盖该位置的片段。

@@ -216,6 +216,53 @@ pub fn history_dialogs(app: &mut FilmcraftApp, ctx: &egui::Context) {
     }
 }
 
+/// "Add to the Timeline?" for files dropped onto it: the files are already imported, and placing
+/// them at the pointer overwrites what is there, so it waits for an answer (#5259).
+pub fn drop_dialogs(app: &mut FilmcraftApp, ctx: &egui::Context) {
+    let Some(prompt) = app.ui.pending_drop.clone() else { return };
+    let mut answer: Option<bool> = None;
+    let mut dont_ask = app.ui.drop_dont_ask;
+    egui::Window::new(tl!("Add to the Timeline?"))
+        .id(egui::Id::unique("drop.prompt"))
+        .collapsible(false)
+        .resizable(false)
+        .pivot(Align2::CENTER_CENTER)
+        .default_pos(crate::widgets::dialog_center(ctx))
+        .show(ctx, |ui| {
+            ui.label(tlf!("{n} item(s) were imported. Adding them where you dropped them overwrites the clips under the pointer.", n = prompt.items.len()));
+            let r = ui.checkbox(&mut dont_ask, tl!("Do not ask again"));
+            app.auto.add("drop.dontAsk", r.rect, "Do not ask again");
+            ui.horizontal(|ui| {
+                let r = ui.button(tl!("Import Only"));
+                app.auto.add("drop.importOnly", r.rect, "Import Only");
+                if r.clicked() {
+                    answer = Some(false);
+                }
+                let r = ui.button(tl!("Add to Timeline"));
+                app.auto.add("drop.addToTimeline", r.rect, "Add to Timeline");
+                if r.clicked() {
+                    answer = Some(true);
+                }
+            });
+        });
+    if crate::widgets::escape_closes(ctx) {
+        answer = Some(false);
+    }
+    let Some(add) = answer else {
+        app.ui.drop_dont_ask = dont_ask;
+        return;
+    };
+    app.ui.pending_drop = None;
+    app.ui.drop_dont_ask = false;
+    if dont_ask {
+        let _ = app.session.execute("prefs.set", serde_json::json!({"key": "timeline.confirmDropToTimeline", "value": false}));
+    }
+    if add {
+        let items = prompt.items.iter().copied().map(filmcraft_engine::project::ItemId).collect();
+        app.pending_timeline_drop = Some((items, prompt.pos, prompt.viewport));
+    }
+}
+
 /// Marker filtering uses the same sixteen presets as clip labels.
 pub const MARKER_FILTER: [filmcraft_project::Label; 16] = filmcraft_project::Label::ALL;
 

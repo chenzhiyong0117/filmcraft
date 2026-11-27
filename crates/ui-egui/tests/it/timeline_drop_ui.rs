@@ -22,6 +22,8 @@ fn harness() -> Harness<'static, FilmcraftApp> {
     let mut s = Session::default();
     s.execute("file.openDemoProject", json!({})).unwrap();
     s.execute("file.newSequence", json!({"name":"Drop test","width":1280,"height":720,"fps":24})).unwrap();
+    // the confirmation has its own tests below; these check what happens after the answer
+    s.prefs.timeline.confirm_drop_to_timeline = false;
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 980.0)).build_eframe(move |_cc| FilmcraftApp::new(s));
     for _ in 0..4 {
         step(&mut h);
@@ -344,4 +346,59 @@ fn a_floating_window_hidden_by_a_maximized_timeline_does_not_block_drops() {
     }
     assert_eq!(point_on_row(&h, "timeline.track.V1.target"), at);
     assert!(hover_at(&mut h, at));
+}
+
+/// Click the automation element `id`, as a mouse press and release at its centre.
+fn click_control(h: &mut Harness<'static, FilmcraftApp>, id: &str) {
+    let r = control_rect(h, id);
+    let p = r.center();
+    h.input_mut().events.push(egui::Event::PointerMoved(p));
+    step(h);
+    h.input_mut().events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
+    step(h);
+    h.input_mut().events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
+    step(h);
+    step(h);
+}
+
+#[test]
+fn dropping_on_the_timeline_asks_before_it_places_and_import_only_leaves_the_sequence_alone() {
+    let mut h = harness();
+    h.state_mut().session.prefs.timeline.confirm_drop_to_timeline = true;
+    let items_before = h.state().session.project.items.len();
+    drop_on_row(&mut h, "timeline.track.V1.target", &still("drop_confirm_import_only.png"));
+    assert_eq!(h.state().session.project.items.len(), items_before + 1, "the still is imported to the bin");
+    assert_eq!(clip_counts(&h), (0, 0), "nothing is placed before the answer: {}", h.state().ui.status);
+    assert!(h.state().ui.pending_drop.is_some(), "the drop waits for an answer");
+    click_control(&mut h, "drop.importOnly");
+    assert!(h.state().ui.pending_drop.is_none());
+    assert_eq!(clip_counts(&h), (0, 0), "Import Only leaves the Timeline alone");
+}
+
+#[test]
+fn confirming_the_drop_places_it_and_do_not_ask_again_turns_the_question_off() {
+    let mut h = harness();
+    h.state_mut().session.prefs.timeline.confirm_drop_to_timeline = true;
+    drop_on_row(&mut h, "timeline.track.V1.target", &still("drop_confirm_add.png"));
+    assert_eq!(clip_counts(&h), (0, 0));
+    click_control(&mut h, "drop.addToTimeline");
+    assert!(h.state().ui.pending_drop.is_none());
+    assert_eq!(clip_counts(&h), (1, 0), "Add to Timeline places it: {}", h.state().ui.status);
+    // a second drop without the question goes straight in
+    h.state_mut().session.prefs.timeline.confirm_drop_to_timeline = false;
+    drop_on_row(&mut h, "timeline.track.V1.target", &still("drop_confirm_add_second.png"));
+    assert_eq!(clip_counts(&h), (2, 0), "status: {}", h.state().ui.status);
+}
+
+#[test]
+fn do_not_ask_again_is_remembered_so_the_next_drop_goes_straight_in() {
+    let mut h = harness();
+    h.state_mut().session.prefs.timeline.confirm_drop_to_timeline = true;
+    drop_on_row(&mut h, "timeline.track.V1.target", &still("drop_confirm_remember.png"));
+    click_control(&mut h, "drop.dontAsk");
+    click_control(&mut h, "drop.addToTimeline");
+    assert_eq!(clip_counts(&h), (1, 0), "status: {}", h.state().ui.status);
+    assert!(!h.state().session.prefs.timeline.confirm_drop_to_timeline, "the answer is remembered");
+    drop_on_row(&mut h, "timeline.track.V1.target", &still("drop_confirm_remember_second.png"));
+    assert_eq!(clip_counts(&h), (2, 0), "no question the second time: {}", h.state().ui.status);
 }

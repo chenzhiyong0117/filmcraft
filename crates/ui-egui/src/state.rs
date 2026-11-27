@@ -497,6 +497,18 @@ impl UiState {
     }
 }
 
+/// Files dropped onto the Timeline wait here until the user says whether they go onto it too
+/// (`TimelinePrefs::confirm_drop_to_timeline`): dropping a file onto a clip used to overwrite that
+/// clip with no confirmation (#5259).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DropPrompt {
+    /// Items just imported, to place on the Timeline if the drop is confirmed.
+    pub items: Vec<u64>,
+    /// The pointer at the drop, in `viewport` pixels.
+    pub pos: egui::Pos2,
+    pub viewport: egui::ViewportId,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UiState {
     #[serde(default)]
@@ -605,6 +617,12 @@ pub struct UiState {
     pub caption_replace: String,
     #[serde(skip)]
     pub caption_replace_armed: f64,
+    /// Files dropped onto the Timeline, waiting for "Import Only" / "Add to Timeline".
+    #[serde(skip)]
+    pub pending_drop: Option<DropPrompt>,
+    /// "Do not ask again" ticked in that prompt.
+    #[serde(skip)]
+    pub drop_dont_ask: bool,
     /// Text panel ▸ Transcript: selected words of the sequence transcript (anchor, end; indices as
     /// `transcript.inspect` lists them).
     #[serde(default)]
@@ -1157,6 +1175,8 @@ impl Default for UiState {
             caption_search: String::new(),
             caption_replace: String::new(),
             caption_replace_armed: 0.0,
+            pending_drop: None,
+            drop_dont_ask: false,
             transcript_sel: None,
             transcript_search: String::new(),
             play_after_render: true,

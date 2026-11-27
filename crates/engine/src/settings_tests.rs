@@ -918,6 +918,19 @@ fn drop_import_to_timeline_defaults_to_on_for_older_prefs() {
     assert_eq!(old.timeline.still_image_duration, 3.0);
 }
 
+/// Dropping a file onto the Timeline asks first unless the user turned the question off (#5259).
+#[test]
+fn confirm_drop_to_timeline_defaults_to_on_and_round_trips_through_prefs() {
+    assert!(settings::TimelinePrefs::default().confirm_drop_to_timeline);
+    let mut s = Session::default();
+    set(&mut s, "timeline.confirmDropToTimeline", json!(false));
+    assert!(!s.prefs.timeline.confirm_drop_to_timeline);
+    assert_eq!(s.execute("prefs.get", json!({"key": "timeline.confirmDropToTimeline"})).unwrap(), json!(false));
+    let (cat, f) = settings::fields().into_iter().find(|(_, f)| f.key == "timeline.confirmDropToTimeline").expect("registry field");
+    assert_eq!(cat, "timeline");
+    assert!(matches!(f.kind, Kind::Bool));
+}
+
 /// The key is a Boolean field of the Timeline category in the settings registry.
 #[test]
 fn drop_import_to_timeline_is_in_the_settings_registry() {

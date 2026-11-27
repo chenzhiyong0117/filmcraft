@@ -71,10 +71,16 @@ impl FilmcraftApp {
             && let Some((pos, viewport)) = pointer
             && self.session.prefs.timeline.drop_import_to_timeline
         {
-            let items: Vec<filmcraft_engine::project::ItemId> =
-                v["items"].as_array().map(|a| a.iter().filter_map(|i| i.as_u64()).map(filmcraft_engine::project::ItemId).collect()).unwrap_or_default();
-            if !items.is_empty() {
-                self.pending_timeline_drop = Some((items, pos, viewport));
+            let ids: Vec<u64> = v["items"].as_array().map(|a| a.iter().filter_map(|i| i.as_u64()).collect()).unwrap_or_default();
+            if !ids.is_empty() {
+                // A drop onto an open sequence is the one that can overwrite clips under the
+                // pointer: ask first unless the user turned the question off (#5259).
+                if self.session.prefs.timeline.confirm_drop_to_timeline && self.session.active_sequence().is_some() {
+                    self.ui.pending_drop = Some(crate::state::DropPrompt { items: ids, pos, viewport });
+                } else {
+                    let items = ids.into_iter().map(filmcraft_engine::project::ItemId).collect();
+                    self.pending_timeline_drop = Some((items, pos, viewport));
+                }
             }
         }
     }
