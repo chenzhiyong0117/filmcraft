@@ -1426,7 +1426,9 @@ pub(crate) fn run(app: &mut FilmcraftApp, ctx: &egui::Context, actions: Vec<(Str
     let begun = ctx.data(|d| d.get_temp::<Option<f64>>(key)).flatten();
     let mut wrote = false;
     for (cmd, mut p) in actions {
-        if cmd == "effects.setParam" && down {
+        // not gated on `down`: a synthetic event batch can report the button as up mid-drag on
+        // wasm and in tests, and the `press` comparison below still starts one step per press
+        if cmd == "effects.setParam" {
             if p.get("merge").is_none() {
                 p["merge"] = json!(true);
             }

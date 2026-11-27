@@ -4004,7 +4004,8 @@ fn build() -> Vec<CommandSpec> {
                 let ph = s.playhead();
                 let pq = p.clone();
                 // `merge`: a drag of one parameter is one undo step (#201), and a key makes one of a
-                // drag that changes several (the Program monitor's handles); `begin` starts a new one
+                // drag that changes several (the Program monitor's handles); `begin` starts a new
+                // one.
                 let merge = match p.get("merge") {
                     Some(Value::String(key)) => Some(format!("setParam:{}:{key}", c.0)),
                     _ => bool_p(p, "merge").unwrap_or(false).then(|| format!("setParam:{}:{eff}:{pid}:{}", c.0, p.get("mask").unwrap_or(&Value::Null))),

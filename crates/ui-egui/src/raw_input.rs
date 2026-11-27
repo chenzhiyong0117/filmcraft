@@ -194,6 +194,8 @@ mod native_window_input_tests {
         let mut s = Session::default();
         s.execute("file.openDemoProject", json!({})).unwrap();
         s.execute("file.newSequence", json!({"name": "Drop test", "width": 1280, "height": 720, "fps": 24})).unwrap();
+        // the drop prompt is answered "Add to Timeline" here (see `panels::misc::drop_dialogs`)
+        s.prefs.timeline.confirm_drop_to_timeline = false;
         let mut h = Harness::builder().with_size(egui::vec2(1600.0, 980.0)).build_eframe(move |_cc| FilmcraftApp::new(s));
         for _ in 0..4 {
             step(&mut h);

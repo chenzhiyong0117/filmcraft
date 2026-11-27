@@ -127,6 +127,50 @@ fn undo_steps_keep_the_command_that_made_them() {
     assert_eq!(s.history.undo.last().map(|h| h.0.as_str()), Some("Group"));
 }
 
+/// A gesture that pauses starts a new undo step: two drags of one control are two steps, unless the
+/// tool says the drag continues (`merge_at` is that gesture's last change).
+#[test]
+fn a_paused_gesture_starts_a_new_undo_step() {
+    let mut s = Session::default();
+    let steps = |s: &Session| s.history.undo.len();
+    let edit = |s: &mut Session, name: &str| {
+        s.edit_merged("Change Effect Parameter", "setParam:1:0:scale", |p, _| {
+            p.root.name = name.to_string();
+            Ok(())
+        })
+        .unwrap();
+    };
+    let n0 = steps(&s);
+    edit(&mut s, "one");
+    edit(&mut s, "two");
+    assert_eq!(steps(&s), n0 + 1, "a drag folds into one step");
+    s.history.merge_at = Some(web_time::Instant::now() - std::time::Duration::from_secs(5));
+    edit(&mut s, "three");
+    assert_eq!(steps(&s), n0 + 2, "a pause longer than MERGE_WINDOW starts a new step");
+    edit(&mut s, "four");
+    assert_eq!(steps(&s), n0 + 2, "and the new step takes the rest of the gesture");
+    s.execute("edit.undo", json!({})).unwrap();
+    assert_eq!(s.project.root.name, "two", "one undo puts the paused gesture back");
+}
+
+/// An ordinary edit ends a gesture: the next merged change starts a step of its own.
+#[test]
+fn another_edit_between_two_gestures_keeps_them_apart() {
+    let mut s = Session::default();
+    let n0 = s.history.undo.len();
+    let edit = |s: &mut Session, name: &str| {
+        s.edit_merged("Change Effect Parameter", "setParam:1:0:scale", |p, _| {
+            p.root.name = name.to_string();
+            Ok(())
+        })
+        .unwrap();
+    };
+    edit(&mut s, "one");
+    rename(&mut s, "Cut").unwrap();
+    edit(&mut s, "two");
+    assert_eq!(s.history.undo.len(), n0 + 3, "the cut splits the two drags");
+}
+
 #[test]
 fn history_commands_ignore_unexpected_parameters() {
     for p in [json!(null), json!([1, 2]), json!({"deleted": -1}), json!("x")] {

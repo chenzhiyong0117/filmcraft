@@ -313,7 +313,15 @@ pub struct History {
     /// Key of the last [`Session::edit_merged`] step: a continuous gesture (a fader drag) with the
     /// same key folds into that one undo step.
     pub merge_key: Option<String>,
+    /// When that step was last extended: a gesture that pauses for longer than
+    /// [`MERGE_WINDOW`] is a new step, so two separate drags of one control stay two undo steps.
+    pub merge_at: Option<web_time::Instant>,
 }
+
+/// How long one gesture may pause before its next change starts a new undo step. Long enough to
+/// cover the gaps between frames and a slow drag, short enough that two deliberate actions are two
+/// steps (#201, #5259).
+pub const MERGE_WINDOW: std::time::Duration = std::time::Duration::from_millis(1_200);
 
 impl History {
     pub fn can_undo(&self) -> bool {
@@ -336,6 +344,7 @@ impl History {
         self.undo.clear();
         self.redo.clear();
         self.merge_key = None;
+        self.merge_at = None;
         n
     }
 }
@@ -1074,6 +1083,7 @@ impl Session {
         }
         self.history.redo.clear();
         self.history.merge_key = None;
+        self.history.merge_at = None;
         self.state = st;
         self.drop_stale_gap();
         self.bump();
@@ -1083,10 +1093,12 @@ impl Session {
     /// Like [`Session::edit`], but consecutive calls with the same `key` (and no other edit in
     /// between) share one undo step: dragging a control is one undoable change.
     pub fn edit_merged<R>(&mut self, label: &str, key: &str, f: impl FnOnce(&mut Project, &mut EditorState) -> Result<R>) -> Result<R> {
-        let merge = self.history.merge_key.as_deref() == Some(key) && self.history.undo.last().is_some_and(|u| u.0 == label);
+        let fresh = self.history.merge_at.is_some_and(|t| t.elapsed() < MERGE_WINDOW);
+        let merge = fresh && self.history.merge_key.as_deref() == Some(key) && self.history.undo.last().is_some_and(|u| u.0 == label);
         if !merge {
             let r = self.edit(label, f)?;
             self.history.merge_key = Some(key.to_string());
+            self.history.merge_at = Some(web_time::Instant::now());
             return Ok(r);
         }
         let mut p = (*self.project).clone();
@@ -1096,6 +1108,7 @@ impl Session {
         self.drop_orphan_transitions(&mut p);
         self.project = Arc::new(p);
         self.state = st;
+        self.history.merge_at = Some(web_time::Instant::now());
         self.drop_stale_gap();
         self.bump();
         Ok(r)
@@ -1128,6 +1141,7 @@ impl Session {
                     self.history.undo.remove(0);
                 }
                 self.history.merge_key = None;
+                self.history.merge_at = None;
                 Ok(v)
             }
             (Ok(Ok(v)), None) => Ok(v),
@@ -1166,6 +1180,7 @@ impl Session {
         if let Some(prev) = earliest {
             self.project = prev;
             self.history.merge_key = None;
+            self.history.merge_at = None;
             self.fix_state();
             self.bump();
         }
@@ -1214,6 +1229,7 @@ impl Session {
     pub fn undo(&mut self) -> Option<String> {
         let (label, prev, origin) = self.history.undo.pop()?;
         self.history.merge_key = None;
+        self.history.merge_at = None;
         let cur = std::mem::replace(&mut self.project, prev);
         self.history.redo.push((label.clone(), cur, origin));
         self.fix_state();
@@ -1224,6 +1240,7 @@ impl Session {
     pub fn redo(&mut self) -> Option<String> {
         let (label, next, origin) = self.history.redo.pop()?;
         self.history.merge_key = None;
+        self.history.merge_at = None;
         let cur = std::mem::replace(&mut self.project, next);
         self.history.undo.push((label.clone(), cur, origin));
         self.fix_state();
