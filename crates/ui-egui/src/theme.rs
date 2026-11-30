@@ -414,9 +414,6 @@ pub fn font_families() -> Vec<FontFamily> {
     vec![FontFamily::Proportional, FontFamily::Monospace, FontFamily::Name("semibold".into()), FontFamily::Name("medium".into())]
 }
 
-/// Install the Latin UI fonts, Chinese fallback (craft-fonts or an installed face), Japanese
-/// craft-fonts, Arabic and Hebrew fallbacks (craft-fonts or installed faces, `crate::rtl`) and
-/// egui visuals. Document names keep their glyphs in every interface language.
 /// The craft suite's theme pinned to FilmCraft's palette.
 ///
 /// The dock's panes, tab strips and headers are drawn by craft-ui against its own token set, while
@@ -473,6 +470,9 @@ fn craft_theme_of(t: &Tokens) -> Option<craft_theme::ThemeDef> {
     Some(def)
 }
 
+/// Install the Latin UI fonts, Chinese fallback (craft-fonts or an installed face), Japanese
+/// craft-fonts, Arabic and Hebrew fallbacks (craft-fonts or installed faces, `crate::rtl`) and
+/// egui visuals. Document names keep their glyphs in every interface language.
 pub fn install(ctx: &egui::Context, t: &Tokens) {
     let mut fonts = FontDefinitions::default();
     fonts.font_data.insert("inter".into(), Arc::new(FontData::from_static(filmcraft_text::fonts::INTER_REGULAR)));
