@@ -313,7 +313,7 @@ impl Ctx<'_> {
             _ => 0,
         };
         let mut sel = cur;
-        let r = craft_ui::ComboBox::from_id_salt(("gfxc", self.clip.0, self.layer, id))
+        let r = crate::legacy_dropdown::Dropdown::from_id_salt(("gfxc", self.clip.0, self.layer, id))
             .selected_text(opts.get(cur).map_or("", |o| crate::i18n::t(o)))
             .width(width)
             .show_ui(vui, |ui| {
@@ -751,11 +751,10 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
             };
             let (_, mut vui) = cx.row(ui, tl!("Font"));
             let search_id = vui.scope_id().with(("gfx-font-search", clip.0, l));
-            let combo = craft_ui::ComboBox::from_id_salt(("gfx-font", clip.0, l))
+            let combo = crate::legacy_dropdown::Dropdown::from_id_salt(("gfx-font", clip.0, l))
                 .selected_text(crate::font_picker::label(&family))
                 .width(170.0)
                 .height(400.0)
-                .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
                 .show_ui_with_header(
                     &mut vui,
                     |ui| crate::font_picker::search(ui, search_id),
@@ -769,9 +768,10 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
             cx.auto("font", response.rect, "Font");
             let styles = crate::font_picker::styles(&family);
             let (_, mut vui) = cx.row(ui, tl!("Font Style"));
-            let r = craft_ui::ComboBox::from_id_salt(("gfx-style", clip.0, l)).selected_text(crate::font_picker::style_label(&style)).width(170.0).show_ui(
-                &mut vui,
-                |ui| {
+            let r = crate::legacy_dropdown::Dropdown::from_id_salt(("gfx-style", clip.0, l))
+                .selected_text(crate::font_picker::style_label(&style))
+                .width(170.0)
+                .show_ui(&mut vui, |ui| {
                     for st in styles.iter().map(String::as_str).chain(["Bold", "Italic", "Bold Italic"]).filter({
                         let mut seen = Vec::new();
                         move |x: &&str| {
@@ -787,8 +787,7 @@ pub fn properties(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                             cx.set("font_style", json!(st));
                         }
                     }
-                },
-            );
+                });
             let response = crate::widgets::accessible_name(r.response, "Font Style");
             cx.auto("font_style", response.rect, "Font Style");
             cx.number(ui, tl!("Font Size"), NumberField { id: "size", speed: 0.5, range: (1.0, 2000.0), decimals: 0, unit: "" });
@@ -962,7 +961,7 @@ pub fn dialogs(app: &mut FilmcraftApp, ctx: &egui::Context) {
     let id = egui::Id::unique("gfx-text-properties");
     egui::Window::new(tl!("Text Properties")).id(id).collapsible(false).resizable(false).centered(ctx).show(ctx, |ui| {
         ui.label(tl!("Text Layer Type"));
-        let r = craft_ui::ComboBox::from_id_salt("gfx-text-type").selected_text(name(d.paragraph)).width(190.0).show_ui(ui, |ui| {
+        let r = crate::legacy_dropdown::Dropdown::from_id_salt("gfx-text-type").selected_text(name(d.paragraph)).width(190.0).show_ui(ui, |ui| {
             for paragraph in [false, true] {
                 // vertical text has no box to wrap in
                 let r = ui.add_enabled_ui(!(paragraph && d.vertical), |ui| ui.selectable_label(d.paragraph == paragraph, name(paragraph))).inner;
@@ -980,7 +979,7 @@ pub fn dialogs(app: &mut FilmcraftApp, ctx: &egui::Context) {
         ui.add_space(6.0);
         ui.label(tl!("Text Animation"));
         let mut pick = |ui: &mut egui::Ui, cur: &mut u32, salt: &str, label: &'static str, id: &'static str| {
-            let r = craft_ui::ComboBox::from_id_salt(salt)
+            let r = crate::legacy_dropdown::Dropdown::from_id_salt(salt)
                 .selected_text(crate::i18n::t(graphic::TEXT_ANIM_OPTS.get(*cur as usize).copied().unwrap_or("None")))
                 .width(150.0)
                 .show_ui(ui, |ui| {

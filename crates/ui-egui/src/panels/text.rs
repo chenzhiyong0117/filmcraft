@@ -336,7 +336,7 @@ fn captions(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                 // the list follows the playhead: each caption it reaches is brought to the middle
                 // once, but never while a field is being edited
                 let follow = egui::Id::unique("caption-follow");
-                if ui.data(|d| d.get_temp::<u64>(follow)) != Some(c.id.0) && ui.memory(|m| m.focused().is_none()) {
+                if ui.data(|d| d.get_temp::<u64>(follow)) != Some(c.id.0) && !crate::framework::field_focused(ui.ctx(), None) {
                     ui.scroll_to_rect(row, Some(egui::Align::Center));
                     ui.data_mut(|d| d.insert_temp(follow, c.id.0));
                 }
@@ -786,14 +786,13 @@ fn style_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, r: Rect, track_idx: us
     let st = tr.style.clone();
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt("caption-style"));
     child.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 6.0;
+        ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
         // a searchable list with favourites and recents; rows keep their automation ids
         let search_id = ui.scope_id().with(("caption-font-search", tr.id.0));
-        let r = craft_ui::ComboBox::from_id_salt(("caption-font", tr.id.0))
+        let r = crate::legacy_dropdown::Dropdown::from_id_salt(("caption-font", tr.id.0))
             .selected_text(crate::font_picker::label(&st.font))
             .width(96.0)
             .height(400.0)
-            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .show_ui_with_header(
                 ui,
                 |ui| crate::font_picker::search(ui, search_id),
@@ -806,7 +805,7 @@ fn style_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, r: Rect, track_idx: us
         app.auto.add("text.captions.style.font", r.response.rect, "Caption font");
         // the styles of the track's family, next to the font
         let styles = filmcraft_text::families().into_iter().find(|(f, _)| f.eq_ignore_ascii_case(&st.font)).map(|(_, v)| v).unwrap_or_default();
-        let r = craft_ui::ComboBox::from_id_salt(("caption-font-style", tr.id.0))
+        let r = crate::legacy_dropdown::Dropdown::from_id_salt(("caption-font-style", tr.id.0))
             .selected_text(crate::font_picker::style_label(&st.font_style))
             .width(100.0)
             .height(300.0)
@@ -826,8 +825,12 @@ fn style_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, r: Rect, track_idx: us
         app.auto.add("text.captions.style.fontStyle", r.response.rect, "Caption font style");
         let (resp, size) = style_number(ui, st.size, 8.0..=200.0, 0.5, "", " px");
         app.auto.add("text.captions.style.size", resp.rect, "Caption size");
+        // a drag ended by Escape keeps the size it had (#580)
+        let escaped = resp.drag_stopped() && crate::framework::escape_pressed(ui.ctx());
         if let Some((size, live)) = size {
-            style_push(actions, tr.id.0, json!({"size": size}), live);
+            if !escaped {
+                style_push(actions, tr.id.0, json!({"size": size}), live);
+            }
         }
         // position by numbers: a nudge from the aligned spot, in percent of the frame
         let (resp, off_x) = style_number(ui, st.offset_x * 100.0, -100.0..=100.0, 0.5, "X ", "%");
