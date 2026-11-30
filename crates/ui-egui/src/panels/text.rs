@@ -827,10 +827,10 @@ fn style_strip(app: &mut FilmcraftApp, ui: &mut egui::Ui, r: Rect, track_idx: us
         app.auto.add("text.captions.style.size", resp.rect, "Caption size");
         // a drag ended by Escape keeps the size it had (#580)
         let escaped = resp.drag_stopped() && crate::framework::escape_pressed(ui.ctx());
-        if let Some((size, live)) = size {
-            if !escaped {
-                style_push(actions, tr.id.0, json!({"size": size}), live);
-            }
+        if let Some((size, live)) = size
+            && !escaped
+        {
+            style_push(actions, tr.id.0, json!({"size": size}), live);
         }
         // position by numbers: a nudge from the aligned spot, in percent of the frame
         let (resp, off_x) = style_number(ui, st.offset_x * 100.0, -100.0..=100.0, 0.5, "X ", "%");

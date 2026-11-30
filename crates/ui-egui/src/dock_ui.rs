@@ -480,6 +480,16 @@ impl FilmcraftApp {
         let last_focused = ctx.data(|data| data.get_temp::<Option<PanelKind>>(key_focus_id())).flatten();
         ctx.data_mut(|data| data.insert_temp(key_focus_id(), output.focused));
         let focus_moved = output.focused.filter(|panel| last_focused != Some(*panel));
+        // A press on a panel's tab leaves no widget focused, as it does in production: a focused tab
+        // holds Space and the other keys it acts on (Enter and Space activate it), so the Timeline's
+        // Space to play and the panel shortcuts would never reach the app. A text field keeps its
+        // focus: the press is typing into it.
+        if (pressed.is_some() || output.picked.is_some())
+            && !ctx.text_edit_focused()
+            && let Some(id) = ctx.memory(|memory| memory.focused())
+        {
+            ctx.memory_mut(|memory| memory.surrender_focus(id));
+        }
         if let Some(panel) = pressed.or(output.picked).or(focus_moved) {
             self.ui.focused = panel;
             // the Timeline and the Program monitor hand the transport back to the Program; the

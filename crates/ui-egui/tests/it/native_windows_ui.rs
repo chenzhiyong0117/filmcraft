@@ -243,6 +243,8 @@ fn files_dropped_on_the_native_timeline_reach_the_track_once() {
     {
         let mut d = Driver::new(5);
         d.harness.state_mut().session.prefs.timeline.drop_import_to_timeline = enabled;
+        // the confirmation has its own test: these check where the drop lands once answered
+        d.harness.state_mut().session.prefs.timeline.confirm_drop_to_timeline = false;
         d.float(panel, [900.0, 120.0, 680.0, 420.0]);
         let path = dir.path().join(format!("native_{panel}_{enabled}.png"));
         image::RgbaImage::from_pixel(64, 36, image::Rgba([40, 140, 220, 255])).save(&path).unwrap();

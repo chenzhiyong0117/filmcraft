@@ -406,6 +406,19 @@ fn a_selection_outlives_the_edit_so_the_panel_still_styles_it() {
     d.frames(3);
     d.ok("ui.key", json!({"key":"Escape"}));
     d.frames(3);
+    // The styling rows sit below the fold once the panel has all its groups: scroll the bold
+    // toggle into view, probing only (`d.rect` panics when an element is clipped out).
+    for _ in 0..10 {
+        let els = d.ok("ui.elements", json!({"prefix":"graphics.prop"}));
+        let r = els.as_array().and_then(|a| a.iter().find(|e| e["id"] == "graphics.prop.faux_bold")).map(|e| e["rect"].clone());
+        let Some(r) = r else { break };
+        let y = r[1].as_f64().unwrap_or(0.0) + r[3].as_f64().unwrap_or(0.0);
+        if y < 900.0 {
+            break;
+        }
+        d.ok("ui.scroll", json!({"x": 1400.0, "y": 800.0, "dy": -240.0}));
+        d.frames(2);
+    }
     d.ok("ui.click", json!({"id":"graphics.prop.faux_bold"}));
     d.frames(3);
     let styles = d.exec("graphics.list", json!({}))["layers"][0]["styles"].clone();

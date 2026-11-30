@@ -65,7 +65,10 @@ fn replace_all_rewrites_every_match_and_one_undo_brings_them_back() {
     session.execute("file.openDemoProject", json!({})).expect("demo project");
     let (tx, rx) = channel();
     let app = FilmcraftApp::new(session).with_control(rx);
-    let harness = Harness::builder().with_size(egui::vec2(1600.0, 980.0)).with_max_steps(10_000).build_eframe(move |_cc| app);
+    let harness = Harness::builder().with_size(egui::vec2(1600.0, 980.0)).with_max_steps(10_000).build_eframe(move |cc| {
+        filmcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
+        app
+    });
     let mut d = Driver { harness, tx };
     d.frames(4);
     d.exec("captions.import", json!({"path": srt.to_string_lossy()}));

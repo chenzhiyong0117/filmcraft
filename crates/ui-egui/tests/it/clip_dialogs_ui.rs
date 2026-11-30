@@ -400,6 +400,12 @@ fn quitting_with_unsaved_changes_asks_to_save() {
     assert!(d.app().quit_confirmed && !d.app().session.is_dirty());
     assert!(d.app().ui.clip_dialog.is_none());
     d.request_close();
+    // On macOS the close goes through the platform quit, which cancels the window close itself
+    // (`craft_quit`), so a released close shows up as no prompt rather than as no `CancelClose`.
+    // CI's gate runs on Linux, where the window close is the app's to accept.
+    #[cfg(target_os = "macos")]
+    assert!(d.sent(&egui::ViewportCommand::CancelClose), "the platform quit takes the close");
+    #[cfg(not(target_os = "macos"))]
     assert!(!d.sent(&egui::ViewportCommand::CancelClose), "the confirmed quit goes through");
 }
 
@@ -444,6 +450,12 @@ fn quit_save_on_a_new_project_uses_the_save_dialog_and_scripted_quit_does_not_as
     assert!(path.exists(), "saved to the chosen file");
     let _ = std::fs::remove_file(&path);
     d.request_close();
+    // On macOS the close goes through the platform quit, which cancels the window close itself
+    // (`craft_quit`), so a released close shows up as no prompt rather than as no `CancelClose`.
+    // CI's gate runs on Linux, where the window close is the app's to accept.
+    #[cfg(target_os = "macos")]
+    assert!(d.sent(&egui::ViewportCommand::CancelClose));
+    #[cfg(not(target_os = "macos"))]
     assert!(!d.sent(&egui::ViewportCommand::CancelClose));
     // the control channel's app.quit quits without the prompt
     let mut d = Driver::demo();

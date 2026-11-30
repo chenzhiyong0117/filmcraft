@@ -939,8 +939,11 @@ fn double_clicking_a_project_item_leaves_space_on_the_source_monitor() {
     d.frames(2);
     assert!(d.app().source_playback.clock.playing, "Space plays the Source clip");
 
-    // back on the Timeline: Space plays the sequence again, and stops the Source
-    d.click("panel.tab.Timeline");
+    // back on the Timeline: Space plays the sequence again, and stops the Source. A press inside the
+    // panel enters it; a press on its tab only switches the tab (the tab keeps Space to activate it).
+    let tl = d.rects("timeline.track.V1.target").into_iter().find(|(i, _)| i == "timeline.track.V1.target").expect("the V1 track").1;
+    let at = egui::pos2(tl.left() + tl.width() * 0.8, tl.center().y);
+    d.ok("ui.click", json!({"x": at.x, "y": at.y}));
     d.frames(2);
     assert_eq!(d.app().ui.focused, PanelKind::Timeline);
     d.ok("ui.key", json!({"key": "Space"}));
@@ -1053,7 +1056,11 @@ fn tabbed_monitors_follow_the_clip_that_was_opened() {
     d.frames(2);
     assert!(d.app().source_playback.clock.playing, "Space still plays the clip");
 
-    d.click("panel.tab.Timeline");
+    // A press inside the Timeline, not on its tab: that is how the panel is entered in use, and a
+    // press on the tab would leave the tab holding Space (it activates the tab).
+    let tl = d.rects("timeline.track.V1.target").into_iter().find(|(i, _)| i == "timeline.track.V1.target").expect("the V1 track").1;
+    let at = egui::pos2(tl.left() + tl.width() * 0.8, tl.center().y);
+    d.ok("ui.click", json!({"x": at.x, "y": at.y}));
     d.frames(3);
     assert_eq!(d.app().ui.focused, PanelKind::Timeline);
     assert_eq!(tab_on_show(&d.app().ui.dock, PanelKind::Program), Some(PanelKind::Program), "the Program tab is on show again");

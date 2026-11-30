@@ -116,7 +116,9 @@ fn create_multicam_dialog_view_and_live_switching() {
     assert_eq!(d.angles(false), [1]);
     assert_eq!(d.angles(true), [1], "audio followed");
     // Ctrl-click: video only
-    d.ok("ui.click", json!({"id": "program.multicam.angle.3", "modifiers": {"ctrl": true}}));
+    // Ctrl-click is a secondary click on macOS, where the video-only click is Cmd-click.
+    let video_only_modifier = if cfg!(target_os = "macos") { json!({"command": true}) } else { json!({"ctrl": true}) };
+    d.ok("ui.click", json!({"id": "program.multicam.angle.3", "modifiers": video_only_modifier}));
     d.frames(3);
     assert_eq!((d.angles(false), d.angles(true)), (vec![2], vec![1]));
     d.until("program frame", |d| d.app().frames.queue_len() == 0);
